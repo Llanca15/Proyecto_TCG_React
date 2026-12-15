@@ -44,6 +44,7 @@ import {
   listarPedidos,
   listarProductos,
   mensajeErrorApi,
+  obtenerSesion,
   registrarCuenta,
   reordenarProductos,
 } from '../services/api.js';
@@ -87,6 +88,16 @@ describe('servicio Axios', () => {
     const config = axiosMocks.requestInterceptor({ headers: {} });
 
     expect(config.headers.Authorization).toBe('Bearer jwt-token');
+  });
+
+  it('consulta el perfil actual autenticado en el backend', async () => {
+    const perfil = { email: 'jefe@example.com', rol: 'JEFE' };
+    axiosMocks.client.get.mockResolvedValue({ data: perfil });
+
+    await expect(obtenerSesion()).resolves.toEqual(perfil);
+    expect(axiosMocks.client.get).toHaveBeenCalledWith(
+      'http://localhost:8080/api/auth/me'
+    );
   });
 
   it('configura la API y consulta productos', async () => {

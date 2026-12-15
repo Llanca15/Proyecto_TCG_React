@@ -43,6 +43,11 @@ export async function registrarCuenta(credenciales) {
   return data;
 }
 
+export async function obtenerSesion() {
+  const { data } = await api.get(`${authURL}/me`);
+  return data;
+}
+
 export async function listarProductos() {
   const { data } = await api.get('/productos');
   return data;

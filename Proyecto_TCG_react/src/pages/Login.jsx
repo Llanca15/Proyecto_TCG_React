@@ -33,7 +33,7 @@ export default function Login({ setIsAuthenticated }) {
       });
       localStorage.setItem('auth_token', cuenta.token);
       localStorage.setItem('usuario_activo', cuenta.email);
-      localStorage.setItem('usuario_rol', cuenta.rol);
+      localStorage.removeItem('usuario_rol');
       setIsAuthenticated?.(cuenta.rol === 'JEFE');
       window.dispatchEvent(new Event('storage'));
       navigate(cuenta.rol === 'JEFE' ? '/admin' : '/');

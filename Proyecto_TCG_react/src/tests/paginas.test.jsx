@@ -168,7 +168,7 @@ describe('navegación y autenticación', () => {
     });
     expect(localStorage.getItem('auth_token')).toBe('jwt-cliente');
     expect(localStorage.getItem('usuario_activo')).toBe('nora@example.com');
-    expect(localStorage.getItem('usuario_rol')).toBe('CLIENTE');
+    expect(localStorage.getItem('usuario_rol')).toBeNull();
     expect(setIsAuthenticated).toHaveBeenCalledWith(false);
   });
 

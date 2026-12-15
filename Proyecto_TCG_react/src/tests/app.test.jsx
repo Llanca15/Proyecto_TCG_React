@@ -11,6 +11,9 @@ const apiMocks = vi.hoisted(() => ({
   actualizarProducto: vi.fn(),
   eliminarProducto: vi.fn(),
   reordenarProductos: vi.fn(),
+  obtenerSesion: vi.fn(),
+  iniciarSesion: vi.fn(),
+  registrarCuenta: vi.fn(),
 }));
 
 vi.mock('../services/api.js', () => ({
@@ -117,5 +120,36 @@ describe('flujo de compra de la aplicación', () => {
     renderApp('/checkout');
 
     expect(screen.getByText('Tu carrito está vacío')).toBeInTheDocument();
+  });
+
+  it('obtiene el rol del backend y no confía en el rol guardado localmente', async () => {
+    localStorage.setItem('auth_token', 'token');
+    localStorage.setItem('usuario_rol', 'JEFE');
+    apiMocks.obtenerSesion.mockResolvedValue({
+      email: 'cliente@example.com',
+      rol: 'CLIENTE',
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' }))
+      .toBeInTheDocument();
+    expect(apiMocks.obtenerSesion).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('usuario_rol')).toBeNull();
+  });
+
+  it('mantiene el acceso de administrador solo cuando el backend confirma el rol', async () => {
+    localStorage.setItem('auth_token', 'token');
+    localStorage.setItem('usuario_rol', 'CLIENTE');
+    apiMocks.obtenerSesion.mockResolvedValue({
+      email: 'admin@example.com',
+      rol: 'JEFE',
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByRole('heading', { name: 'Catálogo e inventario' }))
+      .toBeInTheDocument();
+    expect(localStorage.getItem('usuario_rol')).toBeNull();
   });
 });

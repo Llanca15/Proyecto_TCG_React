@@ -21,6 +21,7 @@ import {
   eliminarProducto as eliminarProductoApi,
   listarProductos,
   mensajeErrorApi,
+  obtenerSesion,
   reordenarProductos as reordenarProductosApi,
 } from './services/api.js';
 
@@ -43,8 +44,9 @@ export default function App() {
   const [cargandoProductos, setCargandoProductos] = useState(true);
   const [errorApi, setErrorApi] = useState('');
   const [intentosCarga, setIntentosCarga] = useState(0);
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => ['JEFE', 'admin'].includes(localStorage.getItem('usuario_rol'))
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [verificandoSesion, setVerificandoSesion] = useState(
+    () => Boolean(localStorage.getItem('auth_token'))
   );
 
   useEffect(() => {
@@ -72,6 +74,40 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito));
   }, [carrito]);
+
+  useEffect(() => {
+    if (!localStorage.getItem('auth_token')) {
+      return undefined;
+    }
+
+    let vigente = true;
+    obtenerSesion()
+      .then((cuenta) => {
+        if (!vigente) return;
+        localStorage.setItem('usuario_activo', cuenta.email);
+        localStorage.removeItem('usuario_rol');
+        setIsAuthenticated(cuenta.rol === 'JEFE');
+        window.dispatchEvent(new Event('storage'));
+      })
+      .catch((error) => {
+        if (!vigente) return;
+        if (error?.response?.status === 401) {
+          localStorage.removeItem('auth_token');
+          localStorage.removeItem('usuario_activo');
+          localStorage.removeItem('usuario_rol');
+          window.dispatchEvent(new Event('storage'));
+        } else {
+          setErrorApi(mensajeErrorApi(error, 'No se pudo validar la sesión.'));
+        }
+      })
+      .finally(() => {
+        if (vigente) setVerificandoSesion(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   const cantidadTotal = carrito.reduce(
     (suma, item) => suma + item.cantidad,
@@ -237,7 +273,10 @@ export default function App() {
           <Route 
             path="/admin" 
             element={
-              <ProtectedRoute isAuthenticated={isAuthenticated}>
+              <ProtectedRoute
+                isAuthenticated={isAuthenticated}
+                isCheckingAuth={verificandoSesion}
+              >
                 <AdminPanel
                   productos={inventario}
                   onAgregarProducto={agregarProducto}
