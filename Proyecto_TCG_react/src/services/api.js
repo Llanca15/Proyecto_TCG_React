@@ -1,19 +1,46 @@
 import axios from 'axios';
 
+const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+const authURL = `${new URL(baseURL, 'http://localhost').origin}/api/auth`;
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1',
+  baseURL,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
 });
 
+api.interceptors?.request?.use((config) => {
+  const token = localStorage.getItem('auth_token');
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 export function mensajeErrorApi(error, mensajePredeterminado) {
   if (axios.isAxiosError(error)) {
-    if (error.response?.data?.message) return error.response.data.message;
+    const mensaje = error.response?.data?.message
+      || error.response?.data?.error
+      || error.response?.data?.mensaje;
+    if (mensaje) return mensaje;
+    if (error.response?.status === 401) return 'Correo o contraseña incorrectos.';
+    if (error.response?.status === 409) return 'Ese correo ya está registrado.';
     if (!error.response) {
       return 'No se pudo conectar con el backend. Comprueba que esté iniciado.';
     }
   }
   return mensajePredeterminado;
+}
+
+export async function iniciarSesion(credenciales) {
+  const { data } = await api.post(`${authURL}/login`, credenciales);
+  return data;
+}
+
+export async function registrarCuenta(credenciales) {
+  const { data } = await api.post(`${authURL}/registro`, credenciales);
+  return data;
 }
 
 export async function listarProductos() {

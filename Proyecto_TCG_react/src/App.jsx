@@ -44,7 +44,7 @@ export default function App() {
   const [errorApi, setErrorApi] = useState('');
   const [intentosCarga, setIntentosCarga] = useState(0);
   const [isAuthenticated, setIsAuthenticated] = useState(
-    () => localStorage.getItem('usuario_rol') === 'admin'
+    () => ['JEFE', 'admin'].includes(localStorage.getItem('usuario_rol'))
   );
 
   useEffect(() => {

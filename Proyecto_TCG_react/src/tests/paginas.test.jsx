@@ -13,8 +13,18 @@ import ProtectedRoute from '../pages/RutaAdmin.jsx';
 import Productos from '../pages/Productos.jsx';
 import { formatearPrecio } from '../utils/Formato.jsx';
 import productos from '../data/productos.js';
+import { iniciarSesion, registrarCuenta } from '../services/api.js';
 
-beforeEach(() => localStorage.clear());
+vi.mock('../services/api.js', () => ({
+  iniciarSesion: vi.fn(),
+  mensajeErrorApi: vi.fn((error, fallback) => error?.message || fallback),
+  registrarCuenta: vi.fn(),
+}));
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+});
 
 describe('páginas y componentes de navegación', () => {
   it('renderiza portada, pie de página y página de inicio', () => {
@@ -119,7 +129,7 @@ describe('navegación y autenticación', () => {
     );
 
     expect(screen.getByText('Entrenador')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'SALIR DEL PANEL' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Salir del panel' })).toHaveAttribute(
       'href',
       '/'
     );
@@ -128,9 +138,14 @@ describe('navegación y autenticación', () => {
     expect(onCerrarSesion).toHaveBeenCalledOnce();
   });
 
-  it('registra una sesión de usuario y permite cerrar sesión', async () => {
+  it('registra una cuenta con el backend e inicia la sesión recibida', async () => {
     const user = userEvent.setup();
     const setIsAuthenticated = vi.fn();
+    registrarCuenta.mockResolvedValue({
+      token: 'jwt-cliente',
+      email: 'nora@example.com',
+      rol: 'CLIENTE',
+    });
     render(
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
@@ -140,21 +155,31 @@ describe('navegación y autenticación', () => {
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText('Nombre Completo'), 'Nora');
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'nora@example.com');
-    await user.type(screen.getByLabelText('Contraseña'), 'clave');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'clave');
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await user.click(screen.getByRole('button', { name: 'Crear una cuenta' }));
+    await user.type(screen.getByLabelText('Correo electrónico'), 'nora@example.com');
+    await user.type(screen.getByLabelText('Contraseña'), 'clave-segura-1');
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'clave-segura-1');
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
-    expect(localStorage.getItem('usuario_activo')).toBe('Nora');
+    expect(registrarCuenta).toHaveBeenCalledWith({
+      email: 'nora@example.com',
+      password: 'clave-segura-1',
+    });
+    expect(localStorage.getItem('auth_token')).toBe('jwt-cliente');
+    expect(localStorage.getItem('usuario_activo')).toBe('nora@example.com');
+    expect(localStorage.getItem('usuario_rol')).toBe('CLIENTE');
     expect(setIsAuthenticated).toHaveBeenCalledWith(false);
   });
 
-  it('rechaza claves diferentes y autentica al administrador', async () => {
+  it('muestra errores de contraseña y usa el backend para autenticar al administrador', async () => {
     const user = userEvent.setup();
-    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const setIsAuthenticated = vi.fn();
+    iniciarSesion.mockResolvedValue({
+      token: 'jwt-jefe',
+      email: 'jefe@tienda.cl',
+      rol: 'JEFE',
+    });
     render(
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
@@ -164,22 +189,25 @@ describe('navegación y autenticación', () => {
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText('Nombre Completo'), 'Admin');
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'admin@tcg.cl');
-    await user.type(screen.getByLabelText('Contraseña'), 'incorrecta');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'distinta');
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
-    expect(alert).toHaveBeenCalledWith('Las contraseñas no coinciden');
+    await user.click(screen.getByRole('button', { name: 'Crear una cuenta' }));
+    await user.type(screen.getByLabelText('Correo electrónico'), 'jefe@tienda.cl');
+    await user.type(screen.getByLabelText('Contraseña'), 'clave-segura-1');
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'clave-distinta');
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Las contraseñas no coinciden.');
 
-    await user.clear(screen.getByLabelText('Confirmar Contraseña'));
+    await user.click(screen.getByRole('button', { name: 'Inicia sesión' }));
     await user.clear(screen.getByLabelText('Contraseña'));
-    await user.type(screen.getByLabelText('Contraseña'), 'tcgchampion');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'tcgchampion');
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await user.type(screen.getByLabelText('Contraseña'), 'clave-del-jefe');
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
+    expect(iniciarSesion).toHaveBeenCalledWith({
+      email: 'jefe@tienda.cl',
+      password: 'clave-del-jefe',
+    });
+    expect(localStorage.getItem('auth_token')).toBe('jwt-jefe');
     expect(setIsAuthenticated).toHaveBeenCalledWith(true);
-    alert.mockRestore();
   });
 
   it('formatea precios en moneda chilena', () => {

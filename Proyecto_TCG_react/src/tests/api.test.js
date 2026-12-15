@@ -10,6 +10,7 @@ const axiosMocks = vi.hoisted(() => ({
   create: vi.fn(),
   config: null,
   isAxiosError: vi.fn(),
+  requestInterceptor: null,
 }));
 
 vi.mock('axios', () => ({
@@ -17,6 +18,13 @@ vi.mock('axios', () => ({
     create: (...args) => {
       axiosMocks.create(...args);
       axiosMocks.config = args[0];
+      axiosMocks.client.interceptors = {
+        request: {
+          use: (interceptor) => {
+            axiosMocks.requestInterceptor = interceptor;
+          },
+        },
+      };
       return axiosMocks.client;
     },
     isAxiosError: (error) => axiosMocks.isAxiosError(error),
@@ -32,9 +40,11 @@ import {
   crearProducto,
   eliminarPedido,
   eliminarProducto,
+  iniciarSesion,
   listarPedidos,
   listarProductos,
   mensajeErrorApi,
+  registrarCuenta,
   reordenarProductos,
 } from '../services/api.js';
 
@@ -43,6 +53,42 @@ beforeEach(() => {
 });
 
 describe('servicio Axios', () => {
+  it('conecta con el login y el registro del backend', async () => {
+    const autenticacion = {
+      token: 'jwt-token',
+      email: 'nora@example.com',
+      rol: 'CLIENTE',
+    };
+    axiosMocks.client.post.mockResolvedValue({ data: autenticacion });
+
+    await expect(iniciarSesion({
+      email: 'nora@example.com',
+      password: 'password-seguro',
+    })).resolves.toEqual(autenticacion);
+    await expect(registrarCuenta({
+      email: 'nora@example.com',
+      password: 'password-seguro',
+    })).resolves.toEqual(autenticacion);
+
+    expect(axiosMocks.client.post).toHaveBeenNthCalledWith(
+      1,
+      'http://localhost:8080/api/auth/login',
+      { email: 'nora@example.com', password: 'password-seguro' }
+    );
+    expect(axiosMocks.client.post).toHaveBeenNthCalledWith(
+      2,
+      'http://localhost:8080/api/auth/registro',
+      { email: 'nora@example.com', password: 'password-seguro' }
+    );
+  });
+
+  it('adjunta el token guardado a las llamadas protegidas', () => {
+    localStorage.setItem('auth_token', 'jwt-token');
+    const config = axiosMocks.requestInterceptor({ headers: {} });
+
+    expect(config.headers.Authorization).toBe('Bearer jwt-token');
+  });
+
   it('configura la API y consulta productos', async () => {
     const respuesta = [{ id: 1, nombre: 'ETB' }];
     axiosMocks.client.get.mockResolvedValue({ data: respuesta });
