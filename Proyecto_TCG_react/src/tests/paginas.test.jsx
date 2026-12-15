@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Encabezado from '../components/Encabezado.jsx';
@@ -14,7 +14,23 @@ import Productos from '../pages/Productos.jsx';
 import { formatearPrecio } from '../utils/Formato.jsx';
 import productos from '../data/productos.js';
 
-beforeEach(() => localStorage.clear());
+const authMocks = vi.hoisted(() => ({
+  iniciarSesion: vi.fn(),
+  registrarCuenta: vi.fn(),
+}));
+
+vi.mock('../services/api.js', () => ({
+  iniciarSesion: authMocks.iniciarSesion,
+  registrarCuenta: authMocks.registrarCuenta,
+  esRolAdministrativo: (rol) => rol === 'JEFE' || rol === 'EMPLEADO',
+  mensajeErrorApi: (error, mensajePredeterminado) =>
+    error?.message || mensajePredeterminado,
+}));
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+});
 
 describe('páginas y componentes de navegación', () => {
   it('renderiza portada, pie de página y página de inicio', () => {
@@ -28,7 +44,8 @@ describe('páginas y componentes de navegación', () => {
     expect(screen.getByRole('heading', { name: 'Bienvenido a Pokémon TCG' })).toBeInTheDocument();
   });
 
-  it('muestra la página de contacto con sus opciones y enlace a la liga', () => {
+  it('valida el formulario de contacto en JS y muestra errores contextuales o confirmación', async () => {
+    const user = userEvent.setup();
     render(
       <MemoryRouter>
         <Contacto />
@@ -40,10 +57,25 @@ describe('páginas y componentes de navegación', () => {
       'href',
       '/liga-pokemon'
     );
+
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(screen.getByText('Ingresa tu nombre completo (mínimo 2 caracteres).')).toBeInTheDocument();
+    expect(screen.getByText('Ingresa un correo electrónico válido.')).toBeInTheDocument();
+    expect(screen.getByText('El mensaje debe tener al menos 10 caracteres.')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Nombre Completo'), 'Ash Ketchum');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'ash@pokemon.cl');
+    await user.type(screen.getByLabelText('Mensaje'), 'Quiero consultar por el estado de mi pedido.');
+    await user.click(screen.getByLabelText('Acepto ser contactado por correo'));
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '¡Tu consulta fue enviada correctamente!'
+    );
   });
 
   it('muestra los oponentes de la liga', () => {
-    const { container } = render(
+    render(
       <MemoryRouter>
         <LigaPokemon />
       </MemoryRouter>
@@ -51,16 +83,15 @@ describe('páginas y componentes de navegación', () => {
 
     expect(screen.getByRole('heading', { name: 'Liga Pokémon' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Ogerpon Planta EX' })).toBeInTheDocument();
-    fireEvent.submit(container.querySelector('.liga-info'));
   });
 
-  it('permite acceso protegido solo cuando está autenticado', () => {
+  it('permite acceso protegido solo cuando está autenticado con rol permitido', () => {
     const { rerender } = render(
       <MemoryRouter initialEntries={['/privado']}>
         <Routes>
           <Route
             path="/privado"
-            element={<ProtectedRoute isAuthenticated={false}>Privado</ProtectedRoute>}
+            element={<ProtectedRoute usuario={null}>Privado</ProtectedRoute>}
           />
           <Route path="/login" element={<p>Iniciar sesión requerido</p>} />
         </Routes>
@@ -68,9 +99,21 @@ describe('páginas y componentes de navegación', () => {
     );
 
     expect(screen.getByText('Iniciar sesión requerido')).toBeInTheDocument();
+
     rerender(
       <MemoryRouter>
-        <ProtectedRoute isAuthenticated>Contenido privado</ProtectedRoute>
+        <ProtectedRoute usuario={{ email: 'cliente@tienda.cl', rol: 'CLIENTE' }}>
+          Contenido privado
+        </ProtectedRoute>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('No tienes permisos');
+
+    rerender(
+      <MemoryRouter>
+        <ProtectedRoute usuario={{ email: 'jefe@tienda.cl', rol: 'JEFE' }}>
+          Contenido privado
+        </ProtectedRoute>
       </MemoryRouter>
     );
     expect(screen.getByText('Contenido privado')).toBeInTheDocument();
@@ -105,81 +148,101 @@ describe('navegación y autenticación', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('muestra al usuario autenticado y limpia la sesión al salir del panel', async () => {
+  it('muestra al usuario autenticado según rol y permite cerrar sesión', async () => {
     const user = userEvent.setup();
     const onCerrarSesion = vi.fn();
-    localStorage.setItem('usuario_activo', 'Entrenador');
     render(
       <MemoryRouter initialEntries={['/admin']}>
         <Encabezado
-          isAuthenticated
+          usuario={{ email: 'jefe@tienda.cl', rol: 'JEFE' }}
           onCerrarSesion={onCerrarSesion}
         />
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Entrenador')).toBeInTheDocument();
+    expect(screen.getByText('jefe@tienda.cl')).toBeInTheDocument();
+    expect(screen.getByText('JEFE')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'SALIR DEL PANEL' })).toHaveAttribute(
       'href',
       '/'
     );
     await user.click(screen.getByRole('button', { name: 'Salir' }));
-    expect(localStorage.getItem('usuario_activo')).toBeNull();
     expect(onCerrarSesion).toHaveBeenCalledOnce();
   });
 
-  it('registra una sesión de usuario y permite cerrar sesión', async () => {
+  it('inicia sesión como cliente con el backend y redirige a inicio', async () => {
     const user = userEvent.setup();
-    const setIsAuthenticated = vi.fn();
+    const onAutenticado = vi.fn();
+    authMocks.iniciarSesion.mockResolvedValue({
+      token: 'jwt-1',
+      refreshToken: 'ref-1',
+      email: 'cliente@tienda.cl',
+      rol: 'CLIENTE',
+    });
+
     render(
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
-          <Route path="/login" element={<Login setIsAuthenticated={setIsAuthenticated} />} />
+          <Route path="/login" element={<Login onAutenticado={onAutenticado} />} />
           <Route path="/" element={<p>Inicio</p>} />
         </Routes>
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText('Nombre Completo'), 'Nora');
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'nora@example.com');
-    await user.type(screen.getByLabelText('Contraseña'), 'clave');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'clave');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'cliente@tienda.cl');
+    await user.type(screen.getByLabelText('Contraseña'), 'Cliente1234');
     await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
-    expect(localStorage.getItem('usuario_activo')).toBe('Nora');
-    expect(setIsAuthenticated).toHaveBeenCalledWith(false);
+    expect(authMocks.iniciarSesion).toHaveBeenCalledWith({
+      email: 'cliente@tienda.cl',
+      password: 'Cliente1234',
+    });
+    expect(onAutenticado).toHaveBeenCalledWith({
+      email: 'cliente@tienda.cl',
+      rol: 'CLIENTE',
+    });
   });
 
-  it('rechaza claves diferentes y autentica al administrador', async () => {
+  it('valida contraseñas en modo registro con errores inline y autentica al jefe hacia admin', async () => {
     const user = userEvent.setup();
-    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
-    const setIsAuthenticated = vi.fn();
+    const onAutenticado = vi.fn();
+    authMocks.iniciarSesion.mockResolvedValue({
+      token: 'jwt-jefe',
+      refreshToken: 'ref-jefe',
+      email: 'jefe@tienda.cl',
+      rol: 'JEFE',
+    });
+
     render(
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
-          <Route path="/login" element={<Login setIsAuthenticated={setIsAuthenticated} />} />
+          <Route path="/login" element={<Login onAutenticado={onAutenticado} />} />
           <Route path="/admin" element={<p>Panel de administración</p>} />
         </Routes>
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText('Nombre Completo'), 'Admin');
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'admin@tcg.cl');
-    await user.type(screen.getByLabelText('Contraseña'), 'incorrecta');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'distinta');
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
-    expect(alert).toHaveBeenCalledWith('Las contraseñas no coinciden');
+    await user.click(screen.getByRole('button', { name: 'Registrarme' }));
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'nuevo@tcg.cl');
+    await user.type(screen.getByLabelText('Contraseña'), 'clave123');
+    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'distinta123');
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    await user.clear(screen.getByLabelText('Confirmar Contraseña'));
+    expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ya tengo cuenta' }));
+    await user.clear(screen.getByLabelText('Correo Electrónico'));
     await user.clear(screen.getByLabelText('Contraseña'));
-    await user.type(screen.getByLabelText('Contraseña'), 'tcgchampion');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'tcgchampion');
+    await user.type(screen.getByLabelText('Correo Electrónico'), 'jefe@tienda.cl');
+    await user.type(screen.getByLabelText('Contraseña'), 'Jefe1234');
     await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
-    expect(setIsAuthenticated).toHaveBeenCalledWith(true);
-    alert.mockRestore();
+    expect(onAutenticado).toHaveBeenCalledWith({
+      email: 'jefe@tienda.cl',
+      rol: 'JEFE',
+    });
   });
 
   it('formatea precios en moneda chilena', () => {

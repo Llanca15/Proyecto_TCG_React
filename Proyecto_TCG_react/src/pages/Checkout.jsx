@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, Container, Form, ListGroup } from 'react-bootstrap';
+import { Alert, Button, Container, Form, ListGroup } from 'react-bootstrap';
 import { formatearPrecio } from '../data/productos.js';
 
-export default function Checkout({ items, onProcesarPago }) {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function Checkout({ items, usuario, onProcesarPago }) {
   const navigate = useNavigate();
   const [cliente, setCliente] = useState({
     nombre: '',
-    email: '',
+    email: usuario?.email || '',
     direccion: '',
     resultado: 'exitoso',
   });
+  const [errores, setErrores] = useState({});
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
   const total = items.reduce(
@@ -21,11 +24,30 @@ export default function Checkout({ items, onProcesarPago }) {
   function actualizarCampo(evento) {
     const { name, value } = evento.target;
     setCliente((actual) => ({ ...actual, [name]: value }));
+    setErrores((actual) => ({ ...actual, [name]: '' }));
+    setError('');
+  }
+
+  function validarFormulario() {
+    const nuevosErrores = {};
+    if (cliente.nombre.trim().length < 2) {
+      nuevosErrores.nombre = 'Ingresa tu nombre completo.';
+    }
+    if (!EMAIL_REGEX.test(cliente.email.trim())) {
+      nuevosErrores.email = 'Ingresa un correo electrónico válido.';
+    }
+    if (cliente.direccion.trim().length < 5) {
+      nuevosErrores.direccion = 'Ingresa una dirección de despacho válida.';
+    }
+    setErrores(nuevosErrores);
+    return Object.keys(nuevosErrores).length === 0;
   }
 
   async function procesarPago(evento) {
     evento.preventDefault();
     setError('');
+
+    if (!validarFormulario()) return;
 
     if (cliente.resultado === 'fallido') {
       navigate('/pago-fallido', {
@@ -38,9 +60,9 @@ export default function Checkout({ items, onProcesarPago }) {
     try {
       const pedido = await onProcesarPago({
         cliente: {
-          nombre: cliente.nombre,
-          email: cliente.email,
-          direccion: cliente.direccion,
+          nombre: cliente.nombre.trim(),
+          email: cliente.email.trim(),
+          direccion: cliente.direccion.trim(),
         },
         lineas: items.map((item) => ({
           productoId: item.id,
@@ -91,17 +113,26 @@ export default function Checkout({ items, onProcesarPago }) {
         </ListGroup.Item>
       </ListGroup>
 
-      <Form onSubmit={procesarPago}>
+      {usuario === null && (
+        <Alert variant="warning">
+          Debes <Link to="/login">iniciar sesión</Link> para confirmar tu pedido en el sistema.
+        </Alert>
+      )}
+
+      <Form noValidate onSubmit={procesarPago}>
         {error && <p className="text-danger" role="alert">{error}</p>}
         <Form.Group className="mb-3" controlId="checkout-nombre">
           <Form.Label>Nombre completo</Form.Label>
           <Form.Control
             name="nombre"
             autoComplete="name"
+            placeholder="Ej. Ana Pérez"
             value={cliente.nombre}
             onChange={actualizarCampo}
+            isInvalid={Boolean(errores.nombre)}
             required
           />
+          <Form.Control.Feedback type="invalid">{errores.nombre}</Form.Control.Feedback>
         </Form.Group>
         <Form.Group className="mb-3" controlId="checkout-email">
           <Form.Label>Correo electrónico</Form.Label>
@@ -109,20 +140,26 @@ export default function Checkout({ items, onProcesarPago }) {
             type="email"
             name="email"
             autoComplete="email"
+            placeholder="ana@ejemplo.cl"
             value={cliente.email}
             onChange={actualizarCampo}
+            isInvalid={Boolean(errores.email)}
             required
           />
+          <Form.Control.Feedback type="invalid">{errores.email}</Form.Control.Feedback>
         </Form.Group>
         <Form.Group className="mb-3" controlId="checkout-direccion">
           <Form.Label>Dirección de despacho</Form.Label>
           <Form.Control
             name="direccion"
             autoComplete="street-address"
+            placeholder="Calle y número, comuna"
             value={cliente.direccion}
             onChange={actualizarCampo}
+            isInvalid={Boolean(errores.direccion)}
             required
           />
+          <Form.Control.Feedback type="invalid">{errores.direccion}</Form.Control.Feedback>
         </Form.Group>
         <Form.Group className="mb-3" controlId="checkout-resultado">
           <Form.Label>Resultado de pago (modo demostración)</Form.Label>

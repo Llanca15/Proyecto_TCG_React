@@ -10,17 +10,21 @@ import Contacto from './pages/Contacto';
 import LigaPokemon from './pages/Liga_pokemon';
 import Login from './pages/Login';
 import Carrito from './components/Carrito';
-import AdminPanel from './pages/Admin'; 
-import ProtectedRoute from './pages/RutaAdmin.jsx'; 
+import AdminPanel from './pages/Admin';
+import ProtectedRoute from './pages/RutaAdmin.jsx';
 import Checkout from './pages/Checkout.jsx';
 import ResultadoPago from './pages/ResultadoPago.jsx';
 import {
   actualizarProducto as actualizarProductoApi,
+  cerrarSesionApi,
   crearPedido,
   crearProducto,
   eliminarProducto as eliminarProductoApi,
+  esRolAdministrativo,
   listarProductos,
   mensajeErrorApi,
+  obtenerSesionGuardada,
+  obtenerUsuarioActual,
   reordenarProductos as reordenarProductosApi,
 } from './services/api.js';
 
@@ -43,9 +47,41 @@ export default function App() {
   const [cargandoProductos, setCargandoProductos] = useState(true);
   const [errorApi, setErrorApi] = useState('');
   const [intentosCarga, setIntentosCarga] = useState(0);
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => localStorage.getItem('usuario_rol') === 'admin'
+  const [usuario, setUsuario] = useState(null);
+  const [cargandoSesion, setCargandoSesion] = useState(
+    () => Boolean(obtenerSesionGuardada()?.token)
   );
+
+  useEffect(() => {
+    let vigente = true;
+    const sesion = obtenerSesionGuardada();
+
+    if (sesion?.token) {
+      obtenerUsuarioActual()
+        .then((perfil) => {
+          if (!vigente) return;
+          setUsuario({ email: perfil.email, rol: perfil.rol });
+        })
+        .catch(() => {
+          if (!vigente) return;
+          cerrarSesionApi();
+          setUsuario(null);
+        })
+        .finally(() => {
+          if (vigente) setCargandoSesion(false);
+        });
+    }
+
+    const manejarExpiracion = () => {
+      setUsuario(null);
+    };
+    window.addEventListener('sesion-expirada', manejarExpiracion);
+
+    return () => {
+      vigente = false;
+      window.removeEventListener('sesion-expirada', manejarExpiracion);
+    };
+  }, []);
 
   useEffect(() => {
     let vigente = true;
@@ -77,6 +113,11 @@ export default function App() {
     (suma, item) => suma + item.cantidad,
     0
   );
+
+  function manejarCerrarSesion() {
+    cerrarSesionApi();
+    setUsuario(null);
+  }
 
   function agregarAlCarrito(producto) {
     setCarrito((actual) => {
@@ -167,8 +208,9 @@ export default function App() {
         });
       return pedido;
     } catch (error) {
-      setErrorApi(mensajeErrorApi(error, 'No se pudo confirmar el pedido.'));
-      throw error;
+      const msg = mensajeErrorApi(error, 'No se pudo confirmar el pedido.');
+      setErrorApi(msg);
+      throw new Error(msg);
     }
   }
 
@@ -183,8 +225,9 @@ export default function App() {
       <Encabezado
         cantidad={cantidadTotal}
         onVerCarrito={() => setMostrarCarrito(true)}
-        isAuthenticated={isAuthenticated}
-        onCerrarSesion={() => setIsAuthenticated(false)}
+        usuario={usuario}
+        isAuthenticated={esRolAdministrativo(usuario?.rol)}
+        onCerrarSesion={manejarCerrarSesion}
       />
 
       <main>
@@ -212,13 +255,14 @@ export default function App() {
             }
           />
           <Route path="/contacto" element={<Contacto />} />
-          
+
           <Route path="/liga-pokemon" element={<LigaPokemon />} />
           <Route
             path="/checkout"
             element={
               <Checkout
                 items={carrito}
+                usuario={usuario}
                 onProcesarPago={procesarPedido}
               />
             }
@@ -231,13 +275,17 @@ export default function App() {
             path="/pago-fallido"
             element={<ResultadoPago />}
           />
-          
-          <Route path="/login" element={<Login setIsAuthenticated={setIsAuthenticated} />} />
 
-          <Route 
-            path="/admin" 
+          <Route path="/login" element={<Login onAutenticado={setUsuario} />} />
+
+          <Route
+            path="/admin"
             element={
-              <ProtectedRoute isAuthenticated={isAuthenticated}>
+              <ProtectedRoute
+                usuario={usuario}
+                cargandoSesion={cargandoSesion}
+                rolesPermitidos={['JEFE', 'EMPLEADO']}
+              >
                 <AdminPanel
                   productos={inventario}
                   onAgregarProducto={agregarProducto}
@@ -246,7 +294,7 @@ export default function App() {
                   onReordenarProductos={reordenarProductos}
                 />
               </ProtectedRoute>
-            } 
+            }
           />
         </Routes>
       </main>

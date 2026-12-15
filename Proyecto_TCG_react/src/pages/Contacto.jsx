@@ -1,52 +1,115 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
+import { Alert, Button, Form } from 'react-bootstrap';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const estadoInicial = {
+  nombre: '',
+  correo: '',
+  asunto: 'pedido',
+  mensaje: '',
+  aceptaContacto: false,
+};
 
 export default function Contacto() {
+  const [datos, setDatos] = useState(estadoInicial);
+  const [errores, setErrores] = useState({});
+  const [enviado, setEnviado] = useState(false);
+
+  function actualizarCampo(evento) {
+    const { name, type, value, checked } = evento.target;
+    setDatos((actual) => ({
+      ...actual,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
+    setErrores((actual) => ({ ...actual, [name]: '' }));
+    setEnviado(false);
+  }
+
+  function validarFormulario() {
+    const nuevosErrores = {};
+    if (datos.nombre.trim().length < 2) {
+      nuevosErrores.nombre = 'Ingresa tu nombre completo (mínimo 2 caracteres).';
+    }
+    if (!EMAIL_REGEX.test(datos.correo.trim())) {
+      nuevosErrores.correo = 'Ingresa un correo electrónico válido.';
+    }
+    if (datos.mensaje.trim().length < 10) {
+      nuevosErrores.mensaje = 'El mensaje debe tener al menos 10 caracteres.';
+    }
+    if (!datos.aceptaContacto) {
+      nuevosErrores.aceptaContacto = 'Debes aceptar ser contactado por correo para enviar la consulta.';
+    }
+    setErrores(nuevosErrores);
+    return Object.keys(nuevosErrores).length === 0;
+  }
+
+  function manejarEnvio(evento) {
+    evento.preventDefault();
+    if (!validarFormulario()) return;
+    setEnviado(true);
+    setDatos(estadoInicial);
+  }
+
   return (
-    <main className="pagina-contacto">
-      <form
+    <section className="pagina-contacto">
+      <Form
+        noValidate
+        onSubmit={manejarEnvio}
         className="formulario-contacto bg-white p-4 rounded shadow-sm mx-auto border border-danger"
-        action="https://formspree.io/f/mbgjajyp"
-        method="POST"
+        style={{ maxWidth: '720px' }}
       >
         <h2 className="text-center mb-4">Contáctanos</h2>
 
-        <div className="row">
-          <div className="col-md-6 mb-3">
-            <label htmlFor="nombre" className="form-label">
-              Nombre Completo
-            </label>
-            <input
-              className="form-control"
-              type="text"
-              id="nombre"
-              name="nombre"
-              required
-            />
-          </div>
+        {enviado && (
+          <Alert variant="success" role="status">
+            ¡Tu consulta fue enviada correctamente! Te responderemos a la brevedad.
+          </Alert>
+        )}
 
-          <div className="col-md-6 mb-3">
-            <label htmlFor="correo" className="form-label">
-              Correo Electrónico
-            </label>
-            <input
-              className="form-control"
-              type="email"
-              id="correo"
-              name="correo"
+        <div className="row">
+          <Form.Group className="col-md-6 mb-3" controlId="nombre">
+            <Form.Label>Nombre Completo</Form.Label>
+            <Form.Control
+              type="text"
+              name="nombre"
+              autoComplete="name"
+              placeholder="Ej. Ash Ketchum"
+              value={datos.nombre}
+              onChange={actualizarCampo}
+              isInvalid={Boolean(errores.nombre)}
               required
             />
-          </div>
+            <Form.Control.Feedback type="invalid">
+              {errores.nombre}
+            </Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="col-md-6 mb-3" controlId="correo">
+            <Form.Label>Correo Electrónico</Form.Label>
+            <Form.Control
+              type="email"
+              name="correo"
+              autoComplete="email"
+              placeholder="entrenador@correo.cl"
+              value={datos.correo}
+              onChange={actualizarCampo}
+              isInvalid={Boolean(errores.correo)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">
+              {errores.correo}
+            </Form.Control.Feedback>
+          </Form.Group>
         </div>
 
-        <div className="mb-3">
-          <label htmlFor="asunto" className="form-label">
-            Asunto
-          </label>
-          <select
-            className="form-select"
-            id="asunto"
+        <Form.Group className="mb-3" controlId="asunto">
+          <Form.Label>Asunto</Form.Label>
+          <Form.Select
             name="asunto"
-            defaultValue="pedido"
+            value={datos.asunto}
+            onChange={actualizarCampo}
           >
             <option value="pedido">Estado de mi pedido</option>
             <option value="Stock o Disponibilidad">
@@ -65,48 +128,55 @@ export default function Contacto() {
             <option value="Liga pokemon">
               Quiero participar en la Liga Pokémon
             </option>
-          </select>
-        </div>
+          </Form.Select>
+        </Form.Group>
 
-        <div className="mb-4">
-          <label htmlFor="mensaje" className="form-label">
-            Mensaje
-          </label>
-          <textarea
-            className="form-control"
-            id="mensaje"
+        <Form.Group className="mb-4" controlId="mensaje">
+          <Form.Label>Mensaje</Form.Label>
+          <Form.Control
+            as="textarea"
             name="mensaje"
-            rows="5"
+            rows={5}
+            placeholder="Cuéntanos en qué te podemos ayudar..."
+            value={datos.mensaje}
+            onChange={actualizarCampo}
+            isInvalid={Boolean(errores.mensaje)}
             required
           />
-        </div>
+          <Form.Text className="text-muted">
+            Mínimo 10 caracteres.
+          </Form.Text>
+          <Form.Control.Feedback type="invalid">
+            {errores.mensaje}
+          </Form.Control.Feedback>
+        </Form.Group>
 
-        <div className="form-check mb-4">
-          <input
-            className="form-check-input"
+        <Form.Group className="mb-4" controlId="terminos">
+          <Form.Check
             type="checkbox"
-            id="terminos"
-            name="acepta_contacto"
-            value="Sí"
+            name="aceptaContacto"
+            checked={datos.aceptaContacto}
+            onChange={actualizarCampo}
+            isInvalid={Boolean(errores.aceptaContacto)}
+            label="Acepto ser contactado por correo"
+            feedback={errores.aceptaContacto}
+            feedbackType="invalid"
             required
           />
-          <label className="form-check-label" htmlFor="terminos">
-            Acepto ser contactado por correo
-          </label>
-        </div>
+        </Form.Group>
 
         <div className="d-flex justify-content-end mx-3">
-          <button className="btn btn-danger btn-lg" type="submit">
+          <Button variant="danger" size="lg" type="submit">
             Enviar
-          </button>
+          </Button>
         </div>
 
-        <nav className="enlace-liga">
+        <nav className="enlace-liga mt-3">
           <Link to="/liga-pokemon" className="menu-link">
-          LIGA
+            LIGA
           </Link>
         </nav>
-      </form>
-    </main>
+      </Form>
+    </section>
   );
 }

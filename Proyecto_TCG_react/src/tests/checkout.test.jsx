@@ -108,4 +108,17 @@ describe('Checkout', () => {
       '/productos'
     );
   });
+
+  it('muestra errores de validación en línea cuando el formulario está incompleto', async () => {
+    const user = userEvent.setup();
+    const onProcesarPago = vi.fn();
+    renderCheckout({ onProcesarPago });
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar compra' }));
+
+    expect(screen.getByText('Ingresa tu nombre completo.')).toBeInTheDocument();
+    expect(screen.getByText('Ingresa un correo electrónico válido.')).toBeInTheDocument();
+    expect(screen.getByText('Ingresa una dirección de despacho válida.')).toBeInTheDocument();
+    expect(onProcesarPago).not.toHaveBeenCalled();
+  });
 });

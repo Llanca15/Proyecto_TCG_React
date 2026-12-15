@@ -6,10 +6,25 @@ const axiosMocks = vi.hoisted(() => ({
     post: vi.fn(),
     put: vi.fn(),
     delete: vi.fn(),
+    request: vi.fn(),
+    interceptors: {
+      request: {
+        use: (fn) => {
+          axiosMocks.reqInterceptor = fn;
+        },
+      },
+      response: {
+        use: (_ok, err) => {
+          axiosMocks.resErrInterceptor = err;
+        },
+      },
+    },
   },
   create: vi.fn(),
   config: null,
   isAxiosError: vi.fn(),
+  reqInterceptor: null,
+  resErrInterceptor: null,
 }));
 
 vi.mock('axios', () => ({
@@ -24,21 +39,30 @@ vi.mock('axios', () => ({
 }));
 
 import {
+  CLAVE_SESION,
   actualizarPedido,
   actualizarProducto,
   buscarPedido,
   buscarProducto,
+  cerrarSesionApi,
   crearPedido,
   crearProducto,
   eliminarPedido,
   eliminarProducto,
+  esRolAdministrativo,
+  iniciarSesion,
   listarPedidos,
   listarProductos,
   mensajeErrorApi,
+  obtenerSesionGuardada,
+  obtenerUsuarioActual,
+  refrescarSesion,
+  registrarCuenta,
   reordenarProductos,
 } from '../services/api.js';
 
 beforeEach(() => {
+  localStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -106,12 +130,95 @@ describe('servicio Axios', () => {
     expect(axiosMocks.client.delete).toHaveBeenCalledWith('/pedidos/8');
   });
 
+  it('gestiona inicio de sesión, registro, verificación, refresh y cierre JWT', async () => {
+    axiosMocks.client.post.mockResolvedValueOnce({
+      data: {
+        token: 'jwt-1',
+        refreshToken: 'ref-1',
+        email: 'jefe@tienda.cl',
+        rol: 'JEFE',
+      },
+    });
+
+    const sesion = await iniciarSesion({ email: 'jefe@tienda.cl', password: '123' });
+    expect(sesion.rol).toBe('JEFE');
+    expect(obtenerSesionGuardada().token).toBe('jwt-1');
+    expect(esRolAdministrativo(sesion.rol)).toBe(true);
+    expect(esRolAdministrativo('CLIENTE')).toBe(false);
+
+    const configConAuth = axiosMocks.reqInterceptor({ headers: {} });
+    expect(configConAuth.headers.Authorization).toBe('Bearer jwt-1');
+
+    axiosMocks.client.get.mockResolvedValueOnce({
+      data: { email: 'jefe@tienda.cl', rol: 'JEFE' },
+    });
+    await expect(obtenerUsuarioActual()).resolves.toEqual({
+      email: 'jefe@tienda.cl',
+      rol: 'JEFE',
+    });
+
+    axiosMocks.client.post.mockResolvedValueOnce({
+      data: {
+        token: 'jwt-2',
+        refreshToken: 'ref-2',
+        email: 'jefe@tienda.cl',
+        rol: 'JEFE',
+      },
+    });
+    await refrescarSesion();
+    expect(obtenerSesionGuardada().token).toBe('jwt-2');
+
+    axiosMocks.client.post.mockResolvedValueOnce({
+      data: {
+        mensaje: 'Cuenta creada',
+        token: 'jwt-3',
+        refreshToken: 'ref-3',
+        email: 'nuevo@tienda.cl',
+        rol: 'CLIENTE',
+      },
+    });
+    await registrarCuenta({ email: 'nuevo@tienda.cl', password: 'Password1' });
+    expect(obtenerSesionGuardada().rol).toBe('CLIENTE');
+
+    cerrarSesionApi();
+    expect(localStorage.getItem(CLAVE_SESION)).toBeNull();
+  });
+
+  it('renueva automáticamente el token ante un 401 y reintenta la petición', async () => {
+    localStorage.setItem(
+      CLAVE_SESION,
+      JSON.stringify({ token: 'expirado', refreshToken: 'ref-ok', email: 'a@b.cl', rol: 'CLIENTE' })
+    );
+    axiosMocks.client.post.mockResolvedValueOnce({
+      data: { token: 'nuevo-jwt', refreshToken: 'ref-2', email: 'a@b.cl', rol: 'CLIENTE' },
+    });
+    axiosMocks.client.request.mockResolvedValueOnce({ data: { ok: true } });
+
+    const resultado = await axiosMocks.resErrInterceptor({
+      response: { status: 401 },
+      config: { url: '/pedidos', headers: {} },
+    });
+
+    expect(resultado).toEqual({ data: { ok: true } });
+    expect(axiosMocks.client.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer nuevo-jwt' }),
+      })
+    );
+  });
+
   it('presenta errores HTTP, desconexiones y un mensaje alternativo', () => {
     axiosMocks.isAxiosError.mockReturnValue(true);
     expect(mensajeErrorApi(
       { response: { data: { message: 'Stock insuficiente' } } },
       'Error'
     )).toBe('Stock insuficiente');
+    expect(mensajeErrorApi(
+      { response: { data: { error: 'Credenciales inválidas' } } },
+      'Error'
+    )).toBe('Credenciales inválidas');
+    expect(mensajeErrorApi({ response: { status: 401 } }, 'Error')).toMatch(/sesión/);
+    expect(mensajeErrorApi({ response: { status: 403 } }, 'Error')).toMatch(/permisos/);
     expect(mensajeErrorApi({}, 'Error')).toMatch(/No se pudo conectar/);
 
     axiosMocks.isAxiosError.mockReturnValue(false);

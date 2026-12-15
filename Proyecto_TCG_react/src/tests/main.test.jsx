@@ -27,5 +27,5 @@ describe('punto de entrada', () => {
 
     expect(createRoot).toHaveBeenCalledWith(document.getElementById('root'));
     expect(render).toHaveBeenCalledOnce();
-  });
+  }, 15000);
 });

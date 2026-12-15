@@ -115,4 +115,24 @@ describe('Panel de administración', () => {
       producto,
     ]);
   });
+
+  it('valida campos obligatorios del producto y muestra alerta de error cuando falla la API', async () => {
+    const user = userEvent.setup();
+    const onAgregarProducto = vi.fn().mockRejectedValue(new Error('Sin permisos'));
+    renderAdmin({ productos: [], onAgregarProducto });
+
+    await user.click(screen.getByRole('button', { name: 'Agregar producto' }));
+    expect(screen.getByText('El nombre del producto es obligatorio.')).toBeInTheDocument();
+    expect(onAgregarProducto).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Nombre'), 'Caja nueva');
+    await user.type(screen.getByLabelText('Descripción'), 'Descripción nueva');
+    await user.type(screen.getByLabelText('Precio (CLP)'), '12000');
+    await user.type(screen.getByLabelText('Stock'), '3');
+    await user.type(screen.getByLabelText('Categoría'), 'Cajas');
+    await user.type(screen.getByLabelText('URL de imagen'), '/caja.jpg');
+    await user.click(screen.getByRole('button', { name: 'Agregar producto' }));
+
+    expect(await screen.findByText('No se pudo agregar el producto.')).toBeInTheDocument();
+  });
 });

@@ -1,4 +1,3 @@
-
 import { Form, Row, Col } from 'react-bootstrap'
 
 function Buscador({
@@ -15,33 +14,43 @@ function Buscador({
     >
       <Row className="g-2">
         <Col md={8}>
-          <Form.Control
-            type="search"
-            placeholder="Buscar coleccion por nombre..."
-            value={texto}
-            onChange={(evento) =>
-              onCambiarTexto(evento.target.value)
-            }
-          />
+          <Form.Group controlId="buscador-texto">
+            <Form.Label className="visually-hidden">
+              Buscar colección por nombre
+            </Form.Label>
+            <Form.Control
+              type="search"
+              placeholder="Buscar coleccion por nombre..."
+              value={texto}
+              onChange={(evento) =>
+                onCambiarTexto(evento.target.value)
+              }
+            />
+          </Form.Group>
         </Col>
 
         <Col md={4}>
-          <Form.Select
-            value={categoria}
-            onChange={(evento) =>
-              onCambiarCategoria(evento.target.value)
-            }
-          >
-            <option value="Todas">
-              Todas las categorías
-            </option>
-
-            {categorias.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+          <Form.Group controlId="buscador-categoria">
+            <Form.Label className="visually-hidden">
+              Filtrar por categoría
+            </Form.Label>
+            <Form.Select
+              value={categoria}
+              onChange={(evento) =>
+                onCambiarCategoria(evento.target.value)
+              }
+            >
+              <option value="Todas">
+                Todas las categorías
               </option>
-            ))}
-          </Form.Select>
+
+              {categorias.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </Form.Select>
+          </Form.Group>
         </Col>
       </Row>
     </Form>

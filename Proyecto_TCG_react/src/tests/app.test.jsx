@@ -11,10 +11,16 @@ const apiMocks = vi.hoisted(() => ({
   actualizarProducto: vi.fn(),
   eliminarProducto: vi.fn(),
   reordenarProductos: vi.fn(),
+  obtenerSesionGuardada: vi.fn(),
+  obtenerUsuarioActual: vi.fn(),
+  cerrarSesionApi: vi.fn(),
+  iniciarSesion: vi.fn(),
+  registrarCuenta: vi.fn(),
 }));
 
 vi.mock('../services/api.js', () => ({
   ...apiMocks,
+  esRolAdministrativo: (rol) => rol === 'JEFE' || rol === 'EMPLEADO',
   mensajeErrorApi: (error, mensajePredeterminado) =>
     error?.message || mensajePredeterminado,
 }));
@@ -44,6 +50,7 @@ function renderApp(path = '/') {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  apiMocks.obtenerSesionGuardada.mockReturnValue(null);
   apiMocks.listarProductos.mockResolvedValue(productosApi);
   apiMocks.crearPedido.mockResolvedValue({ id: 42 });
 });
@@ -117,5 +124,33 @@ describe('flujo de compra de la aplicación', () => {
     renderApp('/checkout');
 
     expect(screen.getByText('Tu carrito está vacío')).toBeInTheDocument();
+  });
+
+  it('verifica la sesión JWT al recargar la página y protege la ruta admin según el rol', async () => {
+    apiMocks.obtenerSesionGuardada.mockReturnValue({ token: 'jwt-valido' });
+    apiMocks.obtenerUsuarioActual.mockResolvedValue({
+      email: 'jefe@tienda.cl',
+      rol: 'JEFE',
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByRole('heading', { name: 'Agregar producto' })).toBeInTheDocument();
+    expect(screen.getByText('jefe@tienda.cl')).toBeInTheDocument();
+    expect(screen.getByText('JEFE')).toBeInTheDocument();
+  });
+
+  it('restringe el panel admin si el usuario autenticado es CLIENTE', async () => {
+    apiMocks.obtenerSesionGuardada.mockReturnValue({ token: 'jwt-cliente' });
+    apiMocks.obtenerUsuarioActual.mockResolvedValue({
+      email: 'cliente@tienda.cl',
+      rol: 'CLIENTE',
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No tienes permisos para acceder al panel de administración'
+    );
   });
 });

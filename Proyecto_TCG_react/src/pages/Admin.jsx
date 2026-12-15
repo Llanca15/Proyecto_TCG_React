@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Button, Table } from 'react-bootstrap';
+import { Alert, Button, Form, Table } from 'react-bootstrap';
 import { formatearPrecio } from '../data/productos.js';
+import { mensajeErrorApi } from '../services/api.js';
 import './Admin.css';
 
 const formularioVacio = {
@@ -21,18 +22,54 @@ const AdminPanel = ({
   onReordenarProductos,
 }) => {
   const [formulario, setFormulario] = useState(formularioVacio);
+  const [errores, setErrores] = useState({});
   const [productoEditando, setProductoEditando] = useState(null);
   const [mensaje, setMensaje] = useState('');
+  const [tipoMensaje, setTipoMensaje] = useState('success');
   const [mensajeOrden, setMensajeOrden] = useState('');
   const [productoArrastrado, setProductoArrastrado] = useState(null);
 
   function cambiarCampo(event) {
     const { name, value } = event.target;
     setFormulario((actual) => ({ ...actual, [name]: value }));
+    setErrores((actual) => ({ ...actual, [name]: '' }));
+  }
+
+  function validarFormulario() {
+    const nuevosErrores = {};
+    if (!formulario.nombre.trim()) {
+      nuevosErrores.nombre = 'El nombre del producto es obligatorio.';
+    }
+    if (!formulario.descripcion.trim()) {
+      nuevosErrores.descripcion = 'La descripción es obligatoria.';
+    }
+    const precio = Number(formulario.precio);
+    if (!formulario.precio || !Number.isFinite(precio) || precio < 1) {
+      nuevosErrores.precio = 'Ingresa un precio válido mayor o igual a 1 CLP.';
+    }
+    const descuento = formulario.descuento === '' ? 0 : Number(formulario.descuento);
+    if (!Number.isFinite(descuento) || descuento < 0 || descuento > 100) {
+      nuevosErrores.descuento = 'El descuento debe estar entre 0 y 100%.';
+    }
+    const stock = Number(formulario.stock);
+    if (formulario.stock === '' || !Number.isInteger(stock) || stock < 0) {
+      nuevosErrores.stock = 'El stock debe ser un número entero mayor o igual a 0.';
+    }
+    if (!formulario.categoria.trim()) {
+      nuevosErrores.categoria = 'La categoría es obligatoria.';
+    }
+    if (!formulario.imagen.trim()) {
+      nuevosErrores.imagen = 'La ruta o URL de la imagen es obligatoria.';
+    }
+
+    setErrores(nuevosErrores);
+    return Object.keys(nuevosErrores).length === 0;
   }
 
   async function guardarProducto(event) {
     event.preventDefault();
+    if (!validarFormulario()) return;
+
     const producto = {
       nombre: formulario.nombre.trim(),
       descripcion: formulario.descripcion.trim(),
@@ -51,18 +88,24 @@ const AdminPanel = ({
         await onActualizarProducto({ ...producto, id: productoEditando });
         setMensaje('Producto actualizado correctamente.');
       }
+      setTipoMensaje('success');
       cancelarEdicion();
-    } catch {
+    } catch (error) {
+      setTipoMensaje('danger');
       setMensaje(
-        productoEditando === null
-          ? 'No se pudo agregar el producto.'
-          : 'No se pudo actualizar el producto.'
+        mensajeErrorApi(
+          error,
+          productoEditando === null
+            ? 'No se pudo agregar el producto.'
+            : 'No se pudo actualizar el producto.'
+        )
       );
     }
   }
 
   function editarProducto(producto) {
     setProductoEditando(producto.id);
+    setErrores({});
     setFormulario({
       nombre: producto.nombre,
       descripcion: producto.descripcion || '',
@@ -82,15 +125,18 @@ const AdminPanel = ({
   function cancelarEdicion() {
     setProductoEditando(null);
     setFormulario(formularioVacio);
+    setErrores({});
   }
 
   async function eliminar(producto) {
     try {
       await onEliminarProducto(producto.id);
       if (productoEditando === producto.id) cancelarEdicion();
+      setTipoMensaje('success');
       setMensaje(`Se eliminó "${producto.nombre}".`);
-    } catch {
-      setMensaje(`No se pudo eliminar "${producto.nombre}".`);
+    } catch (error) {
+      setTipoMensaje('danger');
+      setMensaje(mensajeErrorApi(error, `No se pudo eliminar "${producto.nombre}".`));
     }
   }
 
@@ -123,81 +169,115 @@ const AdminPanel = ({
   return (
     <div className="admin-panel">
       <section id="Manejar_inventario">
-        <form id="formProducto" className="mb-4" onSubmit={guardarProducto}>
+        <Form id="formProducto" noValidate className="mb-4" onSubmit={guardarProducto}>
           <h2>{productoEditando === null ? 'Agregar producto' : 'Editar producto'}</h2>
-          {mensaje && <Alert variant="success" role="status">{mensaje}</Alert>}
-          <label className="form-label" htmlFor="nombreProducto">Nombre</label>
-          <input
-            className="form-control mb-2"
-            id="nombreProducto"
-            name="nombre"
-            value={formulario.nombre}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="descripcionProducto">Descripción</label>
-          <textarea
-            className="form-control mb-2"
-            id="descripcionProducto"
-            name="descripcion"
-            value={formulario.descripcion}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="precioProducto">Precio (CLP)</label>
-          <input
-            className="form-control mb-2"
-            id="precioProducto"
-            name="precio"
-            type="number"
-            min="1"
-            step="1"
-            value={formulario.precio}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="descuentoProducto">Descuento (%)</label>
-          <input
-            className="form-control mb-2"
-            id="descuentoProducto"
-            name="descuento"
-            type="number"
-            min="0"
-            max="100"
-            value={formulario.descuento}
-            onChange={cambiarCampo}
-          />
-          <label className="form-label" htmlFor="stockProducto">Stock</label>
-          <input
-            className="form-control mb-2"
-            id="stockProducto"
-            name="stock"
-            type="number"
-            min="0"
-            step="1"
-            value={formulario.stock}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="categoriaProducto">Categoría</label>
-          <input
-            className="form-control mb-2"
-            id="categoriaProducto"
-            name="categoria"
-            value={formulario.categoria}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="imagenProducto">URL de imagen</label>
-          <input
-            className="form-control mb-3"
-            id="imagenProducto"
-            name="imagen"
-            type="text"
-            value={formulario.imagen}
-            onChange={cambiarCampo}
-            required
-          />
+          {mensaje && (
+            <Alert variant={tipoMensaje} role={tipoMensaje === 'danger' ? 'alert' : 'status'}>
+              {mensaje}
+            </Alert>
+          )}
+
+          <Form.Group className="mb-2" controlId="nombreProducto">
+            <Form.Label>Nombre</Form.Label>
+            <Form.Control
+              name="nombre"
+              placeholder="Ej. ETB Ascended Heroes"
+              value={formulario.nombre}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.nombre)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">{errores.nombre}</Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-2" controlId="descripcionProducto">
+            <Form.Label>Descripción</Form.Label>
+            <Form.Control
+              as="textarea"
+              name="descripcion"
+              placeholder="Describe el contenido del producto"
+              value={formulario.descripcion}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.descripcion)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">{errores.descripcion}</Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-2" controlId="precioProducto">
+            <Form.Label>Precio (CLP)</Form.Label>
+            <Form.Control
+              name="precio"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="Ej. 59990"
+              value={formulario.precio}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.precio)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">{errores.precio}</Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-2" controlId="descuentoProducto">
+            <Form.Label>Descuento (%)</Form.Label>
+            <Form.Control
+              name="descuento"
+              type="number"
+              min="0"
+              max="100"
+              placeholder="0 a 100"
+              value={formulario.descuento}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.descuento)}
+            />
+            <Form.Control.Feedback type="invalid">{errores.descuento}</Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-2" controlId="stockProducto">
+            <Form.Label>Stock</Form.Label>
+            <Form.Control
+              name="stock"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Cantidad disponible"
+              value={formulario.stock}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.stock)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">{errores.stock}</Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-2" controlId="categoriaProducto">
+            <Form.Label>Categoría</Form.Label>
+            <Form.Control
+              name="categoria"
+              placeholder="Ej. ETB, Booster Pack, Battle box"
+              value={formulario.categoria}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.categoria)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">{errores.categoria}</Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-3" controlId="imagenProducto">
+            <Form.Label>URL de imagen</Form.Label>
+            <Form.Control
+              name="imagen"
+              type="text"
+              placeholder="/images/productos_etb/ejemplo.jpg"
+              value={formulario.imagen}
+              onChange={cambiarCampo}
+              isInvalid={Boolean(errores.imagen)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">{errores.imagen}</Form.Control.Feedback>
+          </Form.Group>
+
           <Button type="submit" variant="danger">
             {productoEditando === null ? 'Agregar producto' : 'Guardar cambios'}
           </Button>
@@ -206,7 +286,7 @@ const AdminPanel = ({
               Cancelar
             </Button>
           )}
-        </form>
+        </Form>
       </section>
 
       <section className="admin-inventario">

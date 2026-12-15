@@ -2,12 +2,12 @@ import './Liga_pokemon.css';
 
 export default function LigaPokemon() {
   return (
-    <main className="liga-pokemon">
-      <form
+    <div className="liga-pokemon">
+      <section
+        id="ligaInfo"
         className="bg-white p-4 rounded shadow-sm mx-auto border border-danger liga-info"
-        onSubmit={(e) => e.preventDefault()}
       >
-        <section id="aboutUs">
+        <div>
           <h2 className="titulo-liga">
             Liga Pokémon
           </h2>
@@ -55,8 +55,8 @@ export default function LigaPokemon() {
           </ul>
 
           <h3>Oponentes a derrotar</h3>
-        </section>
-      </form>
+        </div>
+      </section>
 
       <section id="admins" className="admins-liga">
         <article>
@@ -117,6 +117,6 @@ export default function LigaPokemon() {
           </p>
         </article>
       </section>
-    </main>
+    </div>
   );
 }
