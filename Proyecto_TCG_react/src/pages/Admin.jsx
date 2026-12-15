@@ -23,6 +23,7 @@ const AdminPanel = ({
   const [formulario, setFormulario] = useState(formularioVacio);
   const [productoEditando, setProductoEditando] = useState(null);
   const [mensaje, setMensaje] = useState('');
+  const [tipoMensaje, setTipoMensaje] = useState('success');
   const [mensajeOrden, setMensajeOrden] = useState('');
   const [productoArrastrado, setProductoArrastrado] = useState(null);
 
@@ -46,13 +47,16 @@ const AdminPanel = ({
     try {
       if (productoEditando === null) {
         await onAgregarProducto(producto);
+        setTipoMensaje('success');
         setMensaje('Producto agregado correctamente.');
       } else {
         await onActualizarProducto({ ...producto, id: productoEditando });
+        setTipoMensaje('success');
         setMensaje('Producto actualizado correctamente.');
       }
       cancelarEdicion();
     } catch {
+      setTipoMensaje('danger');
       setMensaje(
         productoEditando === null
           ? 'No se pudo agregar el producto.'
@@ -88,8 +92,10 @@ const AdminPanel = ({
     try {
       await onEliminarProducto(producto.id);
       if (productoEditando === producto.id) cancelarEdicion();
+      setTipoMensaje('success');
       setMensaje(`Se eliminó "${producto.nombre}".`);
     } catch {
+      setTipoMensaje('danger');
       setMensaje(`No se pudo eliminar "${producto.nombre}".`);
     }
   }
@@ -122,108 +128,179 @@ const AdminPanel = ({
 
   return (
     <div className="admin-panel">
-      <section id="Manejar_inventario">
-        <form id="formProducto" className="mb-4" onSubmit={guardarProducto}>
-          <h2>{productoEditando === null ? 'Agregar producto' : 'Editar producto'}</h2>
-          {mensaje && <Alert variant="success" role="status">{mensaje}</Alert>}
-          <label className="form-label" htmlFor="nombreProducto">Nombre</label>
-          <input
-            className="form-control mb-2"
-            id="nombreProducto"
-            name="nombre"
-            value={formulario.nombre}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="descripcionProducto">Descripción</label>
-          <textarea
-            className="form-control mb-2"
-            id="descripcionProducto"
-            name="descripcion"
-            value={formulario.descripcion}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="precioProducto">Precio (CLP)</label>
-          <input
-            className="form-control mb-2"
-            id="precioProducto"
-            name="precio"
-            type="number"
-            min="1"
-            step="1"
-            value={formulario.precio}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="descuentoProducto">Descuento (%)</label>
-          <input
-            className="form-control mb-2"
-            id="descuentoProducto"
-            name="descuento"
-            type="number"
-            min="0"
-            max="100"
-            value={formulario.descuento}
-            onChange={cambiarCampo}
-          />
-          <label className="form-label" htmlFor="stockProducto">Stock</label>
-          <input
-            className="form-control mb-2"
-            id="stockProducto"
-            name="stock"
-            type="number"
-            min="0"
-            step="1"
-            value={formulario.stock}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="categoriaProducto">Categoría</label>
-          <input
-            className="form-control mb-2"
-            id="categoriaProducto"
-            name="categoria"
-            value={formulario.categoria}
-            onChange={cambiarCampo}
-            required
-          />
-          <label className="form-label" htmlFor="imagenProducto">URL de imagen</label>
-          <input
-            className="form-control mb-3"
-            id="imagenProducto"
-            name="imagen"
-            type="text"
-            value={formulario.imagen}
-            onChange={cambiarCampo}
-            required
-          />
-          <Button type="submit" variant="danger">
-            {productoEditando === null ? 'Agregar producto' : 'Guardar cambios'}
-          </Button>
-          {productoEditando !== null && (
-            <Button className="ms-2" type="button" variant="secondary" onClick={cancelarEdicion}>
-              Cancelar
-            </Button>
+      <div className="admin-page-heading">
+        <span className="admin-eyebrow">Panel de control</span>
+        <h1>Catálogo e inventario</h1>
+        <p>Administra productos, precios y disponibilidad de la tienda.</p>
+      </div>
+
+      <section id="Manejar_inventario" aria-labelledby="formularioTitulo">
+        <form id="formProducto" className="admin-form-card" onSubmit={guardarProducto}>
+          <div className="admin-section-heading">
+            <div>
+              <span className="admin-eyebrow">
+                {productoEditando === null ? 'Nuevo artículo' : 'Edición de artículo'}
+              </span>
+              <h2 id="formularioTitulo">
+                {productoEditando === null ? 'Agregar producto' : 'Editar producto'}
+              </h2>
+              <p>Completa los datos para mantener actualizado el catálogo.</p>
+            </div>
+            {productoEditando !== null && (
+              <span className="admin-edit-badge">Editando #{productoEditando}</span>
+            )}
+          </div>
+          {mensaje && (
+            <Alert variant={tipoMensaje} role="status" className="admin-alert">
+              {mensaje}
+            </Alert>
           )}
+
+          <div className="admin-form-grid">
+            <div className="admin-field admin-field-wide">
+              <label className="form-label" htmlFor="nombreProducto">Nombre</label>
+              <input
+                className="form-control"
+                id="nombreProducto"
+                name="nombre"
+                value={formulario.nombre}
+                onChange={cambiarCampo}
+                placeholder="Ej. Caja de sobres especial"
+                required
+              />
+            </div>
+            <div className="admin-field admin-field-wide">
+              <label className="form-label" htmlFor="descripcionProducto">Descripción</label>
+              <textarea
+                className="form-control"
+                id="descripcionProducto"
+                name="descripcion"
+                value={formulario.descripcion}
+                onChange={cambiarCampo}
+                placeholder="Describe brevemente el producto"
+                rows={3}
+                required
+              />
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="precioProducto">Precio (CLP)</label>
+              <input
+                className="form-control"
+                id="precioProducto"
+                name="precio"
+                type="number"
+                min="1"
+                step="1"
+                value={formulario.precio}
+                onChange={cambiarCampo}
+                placeholder="0"
+                required
+              />
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="descuentoProducto">Descuento (%)</label>
+              <input
+                className="form-control"
+                id="descuentoProducto"
+                name="descuento"
+                type="number"
+                min="0"
+                max="100"
+                value={formulario.descuento}
+                onChange={cambiarCampo}
+                placeholder="0"
+              />
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="stockProducto">Stock</label>
+              <input
+                className="form-control"
+                id="stockProducto"
+                name="stock"
+                type="number"
+                min="0"
+                step="1"
+                value={formulario.stock}
+                onChange={cambiarCampo}
+                placeholder="0"
+                required
+              />
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="categoriaProducto">Categoría</label>
+              <input
+                className="form-control"
+                id="categoriaProducto"
+                name="categoria"
+                value={formulario.categoria}
+                onChange={cambiarCampo}
+                placeholder="Ej. ETB, Sobres"
+                required
+              />
+            </div>
+            <div className="admin-field admin-field-wide">
+              <label className="form-label" htmlFor="imagenProducto">URL de imagen</label>
+              <input
+                className="form-control"
+                id="imagenProducto"
+                name="imagen"
+                type="text"
+                value={formulario.imagen}
+                onChange={cambiarCampo}
+                placeholder="/images/producto.jpg"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="admin-form-footer">
+            <p><span aria-hidden="true">*</span> Todos los campos son obligatorios excepto el descuento.</p>
+            <div className="admin-form-actions">
+              <Button type="submit" variant="danger" className="admin-submit-button">
+                {productoEditando === null ? 'Agregar producto' : 'Guardar cambios'}
+              </Button>
+              {productoEditando !== null && (
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  onClick={cancelarEdicion}
+                >
+                  Cancelar
+                </Button>
+              )}
+            </div>
+          </div>
         </form>
       </section>
 
-      <section className="admin-inventario">
-        <h2>Inventario ({productos.length})</h2>
-        <p>Arrastra una fila para cambiar el orden de los productos en la tienda.</p>
-        {mensajeOrden && <p className="text-success" role="status">{mensajeOrden}</p>}
+      <section className="admin-inventario" aria-labelledby="inventarioTitulo">
+        <div className="admin-inventory-heading">
+          <div>
+            <span className="admin-eyebrow">Gestión de stock</span>
+            <h2 id="inventarioTitulo" aria-label={`Inventario (${productos.length})`}>
+              <span>Inventario</span>
+              <span className="admin-inventory-count" aria-hidden="true">
+                {productos.length}
+              </span>
+            </h2>
+            <p>Arrastra una fila para cambiar el orden de los productos en la tienda.</p>
+          </div>
+          <span className="admin-inventory-summary">
+            {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
+          </span>
+        </div>
+        {mensajeOrden && <Alert variant="success" role="status">{mensajeOrden}</Alert>}
         {productos.length === 0 ? (
           <Alert variant="info">No hay productos en el inventario.</Alert>
         ) : (
-          <Table responsive striped bordered hover>
+          <Table responsive hover className="admin-table">
             <thead>
               <tr>
-                <th>Producto</th>
-                <th>Categoría</th>
-                <th>Precio</th>
-                <th>Stock</th>
-                <th>Acciones</th>
+                <th scope="col">Producto</th>
+                <th scope="col">Categoría</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Stock disponible</th>
+                <th scope="col" className="text-end">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -238,14 +315,25 @@ const AdminPanel = ({
                   className={productoArrastrado === producto.id ? 'producto-arrastrado' : ''}
                   aria-label={`Producto reordenable: ${producto.nombre}`}
                 >
-                  <td>{producto.nombre}</td>
-                  <td>{producto.categoria}</td>
-                  <td>{formatearPrecio(producto.precio)}</td>
-                  <td>{producto.stock}</td>
+                  <td>
+                    <div className="admin-product-name">
+                      <span className="admin-product-avatar" aria-hidden="true">
+                        {producto.nombre.charAt(0).toUpperCase()}
+                      </span>
+                      <span>{producto.nombre}</span>
+                    </div>
+                  </td>
+                  <td><span className="admin-category">{producto.categoria}</span></td>
+                  <td className="admin-price">{formatearPrecio(producto.precio)}</td>
+                  <td>
+                    <span className={`admin-stock ${producto.stock === 0 ? 'is-empty' : producto.stock < 5 ? 'is-low' : ''}`}>
+                      {producto.stock === 0 ? 'Sin stock' : `${producto.stock} unidades`}
+                    </span>
+                  </td>
                   <td className="admin-acciones">
                     <Button
                       size="sm"
-                      variant="primary"
+                      variant="outline-primary"
                       onClick={() => editarProducto(producto)}
                       aria-label={`Editar ${producto.nombre}`}
                     >
@@ -253,7 +341,7 @@ const AdminPanel = ({
                     </Button>
                     <Button
                       size="sm"
-                      variant="danger"
+                      variant="outline-danger"
                       onClick={() => eliminar(producto)}
                       aria-label={`Eliminar ${producto.nombre}`}
                     >
