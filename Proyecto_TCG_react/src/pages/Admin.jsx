@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Form, Table } from 'react-bootstrap';
+import { Alert, Button, Table } from 'react-bootstrap';
 import { formatearPrecio } from '../data/productos.js';
 import { mensajeErrorApi } from '../services/api.js';
 import './Admin.css';
@@ -83,12 +83,13 @@ const AdminPanel = ({
     try {
       if (productoEditando === null) {
         await onAgregarProducto(producto);
+        setTipoMensaje('success');
         setMensaje('Producto agregado correctamente.');
       } else {
         await onActualizarProducto({ ...producto, id: productoEditando });
+        setTipoMensaje('success');
         setMensaje('Producto actualizado correctamente.');
       }
-      setTipoMensaje('success');
       cancelarEdicion();
     } catch (error) {
       setTipoMensaje('danger');
@@ -136,7 +137,9 @@ const AdminPanel = ({
       setMensaje(`Se eliminó "${producto.nombre}".`);
     } catch (error) {
       setTipoMensaje('danger');
-      setMensaje(mensajeErrorApi(error, `No se pudo eliminar "${producto.nombre}".`));
+      setMensaje(
+        mensajeErrorApi(error, `No se pudo eliminar "${producto.nombre}".`)
+      );
     }
   }
 
@@ -168,142 +171,191 @@ const AdminPanel = ({
 
   return (
     <div className="admin-panel">
-      <section id="Manejar_inventario">
-        <Form id="formProducto" noValidate className="mb-4" onSubmit={guardarProducto}>
-          <h2>{productoEditando === null ? 'Agregar producto' : 'Editar producto'}</h2>
+      <div className="admin-page-heading">
+        <span className="admin-eyebrow">Panel de control</span>
+        <h1>Catálogo e inventario</h1>
+        <p>Administra productos, precios y disponibilidad de la tienda.</p>
+      </div>
+
+      <section id="Manejar_inventario" aria-labelledby="formularioTitulo">
+        <form
+          id="formProducto"
+          noValidate
+          className="admin-form-card"
+          onSubmit={guardarProducto}
+        >
+          <div className="admin-section-heading">
+            <div>
+              <span className="admin-eyebrow">
+                {productoEditando === null ? 'Nuevo artículo' : 'Edición de artículo'}
+              </span>
+              <h2 id="formularioTitulo">
+                {productoEditando === null ? 'Agregar producto' : 'Editar producto'}
+              </h2>
+              <p>Completa los datos para mantener actualizado el catálogo.</p>
+            </div>
+            {productoEditando !== null && (
+              <span className="admin-edit-badge">Editando #{productoEditando}</span>
+            )}
+          </div>
           {mensaje && (
-            <Alert variant={tipoMensaje} role={tipoMensaje === 'danger' ? 'alert' : 'status'}>
+            <Alert variant={tipoMensaje} role="status" className="admin-alert">
               {mensaje}
             </Alert>
           )}
 
-          <Form.Group className="mb-2" controlId="nombreProducto">
-            <Form.Label>Nombre</Form.Label>
-            <Form.Control
-              name="nombre"
-              placeholder="Ej. ETB Ascended Heroes"
-              value={formulario.nombre}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.nombre)}
-              required
-            />
-            <Form.Control.Feedback type="invalid">{errores.nombre}</Form.Control.Feedback>
-          </Form.Group>
+          <div className="admin-form-grid">
+            <div className="admin-field admin-field-wide">
+              <label className="form-label" htmlFor="nombreProducto">Nombre</label>
+              <input
+                className={`form-control ${errores.nombre ? 'is-invalid' : ''}`}
+                id="nombreProducto"
+                name="nombre"
+                value={formulario.nombre}
+                onChange={cambiarCampo}
+                placeholder="Ej. Caja de sobres especial"
+                required
+              />
+              <div className="invalid-feedback">{errores.nombre}</div>
+            </div>
+            <div className="admin-field admin-field-wide">
+              <label className="form-label" htmlFor="descripcionProducto">Descripción</label>
+              <textarea
+                className={`form-control ${errores.descripcion ? 'is-invalid' : ''}`}
+                id="descripcionProducto"
+                name="descripcion"
+                value={formulario.descripcion}
+                onChange={cambiarCampo}
+                placeholder="Describe brevemente el producto"
+                rows={3}
+                required
+              />
+              <div className="invalid-feedback">{errores.descripcion}</div>
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="precioProducto">Precio (CLP)</label>
+              <input
+                className={`form-control ${errores.precio ? 'is-invalid' : ''}`}
+                id="precioProducto"
+                name="precio"
+                type="number"
+                min="1"
+                step="1"
+                value={formulario.precio}
+                onChange={cambiarCampo}
+                placeholder="0"
+                required
+              />
+              <div className="invalid-feedback">{errores.precio}</div>
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="descuentoProducto">Descuento (%)</label>
+              <input
+                className={`form-control ${errores.descuento ? 'is-invalid' : ''}`}
+                id="descuentoProducto"
+                name="descuento"
+                type="number"
+                min="0"
+                max="100"
+                value={formulario.descuento}
+                onChange={cambiarCampo}
+                placeholder="0"
+              />
+              <div className="invalid-feedback">{errores.descuento}</div>
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="stockProducto">Stock</label>
+              <input
+                className={`form-control ${errores.stock ? 'is-invalid' : ''}`}
+                id="stockProducto"
+                name="stock"
+                type="number"
+                min="0"
+                step="1"
+                value={formulario.stock}
+                onChange={cambiarCampo}
+                placeholder="0"
+                required
+              />
+              <div className="invalid-feedback">{errores.stock}</div>
+            </div>
+            <div className="admin-field">
+              <label className="form-label" htmlFor="categoriaProducto">Categoría</label>
+              <input
+                className={`form-control ${errores.categoria ? 'is-invalid' : ''}`}
+                id="categoriaProducto"
+                name="categoria"
+                value={formulario.categoria}
+                onChange={cambiarCampo}
+                placeholder="Ej. ETB, Sobres"
+                required
+              />
+              <div className="invalid-feedback">{errores.categoria}</div>
+            </div>
+            <div className="admin-field admin-field-wide">
+              <label className="form-label" htmlFor="imagenProducto">URL de imagen</label>
+              <input
+                className={`form-control ${errores.imagen ? 'is-invalid' : ''}`}
+                id="imagenProducto"
+                name="imagen"
+                type="text"
+                value={formulario.imagen}
+                onChange={cambiarCampo}
+                placeholder="/images/producto.jpg"
+                required
+              />
+              <div className="invalid-feedback">{errores.imagen}</div>
+            </div>
+          </div>
 
-          <Form.Group className="mb-2" controlId="descripcionProducto">
-            <Form.Label>Descripción</Form.Label>
-            <Form.Control
-              as="textarea"
-              name="descripcion"
-              placeholder="Describe el contenido del producto"
-              value={formulario.descripcion}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.descripcion)}
-              required
-            />
-            <Form.Control.Feedback type="invalid">{errores.descripcion}</Form.Control.Feedback>
-          </Form.Group>
-
-          <Form.Group className="mb-2" controlId="precioProducto">
-            <Form.Label>Precio (CLP)</Form.Label>
-            <Form.Control
-              name="precio"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Ej. 59990"
-              value={formulario.precio}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.precio)}
-              required
-            />
-            <Form.Control.Feedback type="invalid">{errores.precio}</Form.Control.Feedback>
-          </Form.Group>
-
-          <Form.Group className="mb-2" controlId="descuentoProducto">
-            <Form.Label>Descuento (%)</Form.Label>
-            <Form.Control
-              name="descuento"
-              type="number"
-              min="0"
-              max="100"
-              placeholder="0 a 100"
-              value={formulario.descuento}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.descuento)}
-            />
-            <Form.Control.Feedback type="invalid">{errores.descuento}</Form.Control.Feedback>
-          </Form.Group>
-
-          <Form.Group className="mb-2" controlId="stockProducto">
-            <Form.Label>Stock</Form.Label>
-            <Form.Control
-              name="stock"
-              type="number"
-              min="0"
-              step="1"
-              placeholder="Cantidad disponible"
-              value={formulario.stock}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.stock)}
-              required
-            />
-            <Form.Control.Feedback type="invalid">{errores.stock}</Form.Control.Feedback>
-          </Form.Group>
-
-          <Form.Group className="mb-2" controlId="categoriaProducto">
-            <Form.Label>Categoría</Form.Label>
-            <Form.Control
-              name="categoria"
-              placeholder="Ej. ETB, Booster Pack, Battle box"
-              value={formulario.categoria}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.categoria)}
-              required
-            />
-            <Form.Control.Feedback type="invalid">{errores.categoria}</Form.Control.Feedback>
-          </Form.Group>
-
-          <Form.Group className="mb-3" controlId="imagenProducto">
-            <Form.Label>URL de imagen</Form.Label>
-            <Form.Control
-              name="imagen"
-              type="text"
-              placeholder="/images/productos_etb/ejemplo.jpg"
-              value={formulario.imagen}
-              onChange={cambiarCampo}
-              isInvalid={Boolean(errores.imagen)}
-              required
-            />
-            <Form.Control.Feedback type="invalid">{errores.imagen}</Form.Control.Feedback>
-          </Form.Group>
-
-          <Button type="submit" variant="danger">
-            {productoEditando === null ? 'Agregar producto' : 'Guardar cambios'}
-          </Button>
-          {productoEditando !== null && (
-            <Button className="ms-2" type="button" variant="secondary" onClick={cancelarEdicion}>
-              Cancelar
-            </Button>
-          )}
-        </Form>
+          <div className="admin-form-footer">
+            <p><span aria-hidden="true">*</span> Todos los campos son obligatorios excepto el descuento.</p>
+            <div className="admin-form-actions">
+              <Button type="submit" variant="danger" className="admin-submit-button">
+                {productoEditando === null ? 'Agregar producto' : 'Guardar cambios'}
+              </Button>
+              {productoEditando !== null && (
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  onClick={cancelarEdicion}
+                >
+                  Cancelar
+                </Button>
+              )}
+            </div>
+          </div>
+        </form>
       </section>
 
-      <section className="admin-inventario">
-        <h2>Inventario ({productos.length})</h2>
-        <p>Arrastra una fila para cambiar el orden de los productos en la tienda.</p>
-        {mensajeOrden && <p className="text-success" role="status">{mensajeOrden}</p>}
+      <section className="admin-inventario" aria-labelledby="inventarioTitulo">
+        <div className="admin-inventory-heading">
+          <div>
+            <span className="admin-eyebrow">Gestión de stock</span>
+            <h2 id="inventarioTitulo" aria-label={`Inventario (${productos.length})`}>
+              <span>Inventario</span>
+              <span className="admin-inventory-count" aria-hidden="true">
+                {productos.length}
+              </span>
+            </h2>
+            <p>Arrastra una fila para cambiar el orden de los productos en la tienda.</p>
+          </div>
+          <span className="admin-inventory-summary">
+            {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
+          </span>
+        </div>
+        {mensajeOrden && <Alert variant="success" role="status">{mensajeOrden}</Alert>}
         {productos.length === 0 ? (
           <Alert variant="info">No hay productos en el inventario.</Alert>
         ) : (
-          <Table responsive striped bordered hover>
+          <Table responsive hover className="admin-table">
             <thead>
               <tr>
-                <th>Producto</th>
-                <th>Categoría</th>
-                <th>Precio</th>
-                <th>Stock</th>
-                <th>Acciones</th>
+                <th scope="col">Producto</th>
+                <th scope="col">Categoría</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Stock disponible</th>
+                <th scope="col" className="text-end">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -318,14 +370,25 @@ const AdminPanel = ({
                   className={productoArrastrado === producto.id ? 'producto-arrastrado' : ''}
                   aria-label={`Producto reordenable: ${producto.nombre}`}
                 >
-                  <td>{producto.nombre}</td>
-                  <td>{producto.categoria}</td>
-                  <td>{formatearPrecio(producto.precio)}</td>
-                  <td>{producto.stock}</td>
+                  <td>
+                    <div className="admin-product-name">
+                      <span className="admin-product-avatar" aria-hidden="true">
+                        {producto.nombre.charAt(0).toUpperCase()}
+                      </span>
+                      <span>{producto.nombre}</span>
+                    </div>
+                  </td>
+                  <td><span className="admin-category">{producto.categoria}</span></td>
+                  <td className="admin-price">{formatearPrecio(producto.precio)}</td>
+                  <td>
+                    <span className={`admin-stock ${producto.stock === 0 ? 'is-empty' : producto.stock < 5 ? 'is-low' : ''}`}>
+                      {producto.stock === 0 ? 'Sin stock' : `${producto.stock} unidades`}
+                    </span>
+                  </td>
                   <td className="admin-acciones">
                     <Button
                       size="sm"
-                      variant="primary"
+                      variant="outline-primary"
                       onClick={() => editarProducto(producto)}
                       aria-label={`Editar ${producto.nombre}`}
                     >
@@ -333,7 +396,7 @@ const AdminPanel = ({
                     </Button>
                     <Button
                       size="sm"
-                      variant="danger"
+                      variant="outline-danger"
                       onClick={() => eliminar(producto)}
                       aria-label={`Eliminar ${producto.nombre}`}
                     >

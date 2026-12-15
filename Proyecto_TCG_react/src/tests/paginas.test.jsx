@@ -162,7 +162,7 @@ describe('navegación y autenticación', () => {
 
     expect(screen.getByText('jefe@tienda.cl')).toBeInTheDocument();
     expect(screen.getByText('JEFE')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'SALIR DEL PANEL' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Salir del panel' })).toHaveAttribute(
       'href',
       '/'
     );
@@ -189,9 +189,9 @@ describe('navegación y autenticación', () => {
       </MemoryRouter>
     );
 
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'cliente@tienda.cl');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'cliente@tienda.cl');
     await user.type(screen.getByLabelText('Contraseña'), 'Cliente1234');
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
     expect(authMocks.iniciarSesion).toHaveBeenCalledWith({
@@ -223,20 +223,25 @@ describe('navegación y autenticación', () => {
       </MemoryRouter>
     );
 
-    await user.click(screen.getByRole('button', { name: 'Registrarme' }));
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'nuevo@tcg.cl');
+    await user.click(screen.getByRole('button', { name: 'Crear una cuenta' }));
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('minlength', '6');
+    expect(screen.getByLabelText('Confirmar contraseña')).toHaveAttribute(
+      'minlength',
+      '6'
+    );
+    await user.type(screen.getByLabelText('Correo electrónico'), 'nuevo@tcg.cl');
     await user.type(screen.getByLabelText('Contraseña'), 'clave123');
-    await user.type(screen.getByLabelText('Confirmar Contraseña'), 'distinta123');
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'distinta123');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Ya tengo cuenta' }));
-    await user.clear(screen.getByLabelText('Correo Electrónico'));
+    await user.click(screen.getByRole('button', { name: 'Inicia sesión' }));
+    await user.clear(screen.getByLabelText('Correo electrónico'));
     await user.clear(screen.getByLabelText('Contraseña'));
-    await user.type(screen.getByLabelText('Correo Electrónico'), 'jefe@tienda.cl');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'jefe@tienda.cl');
     await user.type(screen.getByLabelText('Contraseña'), 'Jefe1234');
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
     expect(onAutenticado).toHaveBeenCalledWith({

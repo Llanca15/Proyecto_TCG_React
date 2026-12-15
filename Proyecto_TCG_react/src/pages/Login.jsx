@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Alert, Button, Form } from 'react-bootstrap';
+import { Alert, Spinner } from 'react-bootstrap';
 import {
   esRolAdministrativo,
   iniciarSesion,
@@ -8,200 +8,119 @@ import {
   registrarCuenta,
 } from '../services/api.js';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export default function Login({ onAutenticado, setIsAuthenticated }) {
   const [modoRegistro, setModoRegistro] = useState(false);
-  const [formData, setFormData] = useState({
-    correo: '',
-    contrasena: '',
-    confirmarContrasena: '',
-  });
-  const [errores, setErrores] = useState({});
-  const [errorGeneral, setErrorGeneral] = useState('');
-  const [enviando, setEnviando] = useState(false);
-
+  const [correo, setCorreo] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [confirmarContrasena, setConfirmarContrasena] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
   const navigate = useNavigate();
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    setErrores((prev) => ({ ...prev, [name]: '' }));
-    setErrorGeneral('');
-  };
-
-  const cambiarModo = (esRegistro) => {
-    setModoRegistro(esRegistro);
-    setErrores({});
-    setErrorGeneral('');
-  };
-
-  const validar = () => {
-    const nuevosErrores = {};
-    const correo = formData.correo.trim();
-
-    if (!correo) {
-      nuevosErrores.correo = 'Ingresa tu correo electrónico.';
-    } else if (!EMAIL_REGEX.test(correo)) {
-      nuevosErrores.correo = 'Ingresa un correo electrónico válido (ej. nombre@correo.cl).';
-    }
-
-    if (!formData.contrasena) {
-      nuevosErrores.contrasena = 'Ingresa tu contraseña.';
-    } else if (modoRegistro && formData.contrasena.length < 6) {
-      nuevosErrores.contrasena = 'La contraseña debe tener al menos 6 caracteres.';
-    }
-
-    if (modoRegistro) {
-      if (!formData.confirmarContrasena) {
-        nuevosErrores.confirmarContrasena = 'Confirma tu contraseña.';
-      } else if (formData.contrasena !== formData.confirmarContrasena) {
-        nuevosErrores.confirmarContrasena = 'Las contraseñas no coinciden.';
-      }
-    }
-
-    setErrores(nuevosErrores);
-    return Object.keys(nuevosErrores).length === 0;
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErrorGeneral('');
+    setError('');
+    if (modoRegistro && contrasena !== confirmarContrasena) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
 
-    if (!validar()) return;
-
-    setEnviando(true);
+    setCargando(true);
     try {
-      const correo = formData.correo.trim();
-      const sesion = modoRegistro
-        ? await registrarCuenta({ email: correo, password: formData.contrasena })
-        : await iniciarSesion({ email: correo, password: formData.contrasena });
-
-      const usuario = { email: sesion.email, rol: sesion.rol };
-      onAutenticado?.(usuario);
-      const esAdmin = esRolAdministrativo(sesion.rol);
+      const autenticar = modoRegistro ? registrarCuenta : iniciarSesion;
+      const cuenta = await autenticar({
+        email: correo.trim(),
+        password: contrasena,
+      });
+      onAutenticado?.({ email: cuenta.email, rol: cuenta.rol });
+      const esAdmin = esRolAdministrativo(cuenta.rol);
       setIsAuthenticated?.(esAdmin);
-
       navigate(esAdmin ? '/admin' : '/');
-    } catch (error) {
-      setErrorGeneral(
-        mensajeErrorApi(
-          error,
-          modoRegistro
-            ? 'No se pudo registrar la cuenta.'
-            : 'No se pudo iniciar sesión. Verifica tus credenciales.'
-        )
-      );
+    } catch (requestError) {
+      setError(mensajeErrorApi(
+        requestError,
+        modoRegistro ? 'No se pudo crear la cuenta.' : 'No se pudo iniciar sesión.'
+      ));
     } finally {
-      setEnviando(false);
+      setCargando(false);
     }
   };
 
   return (
     <div className="container my-5">
-      <Form
-        noValidate
+      <form
         onSubmit={handleSubmit}
         className="bg-white p-4 rounded shadow-sm mx-auto border border-danger"
-        style={{ maxWidth: '560px' }}
+        style={{ maxWidth: '500px' }}
       >
-        <h2 className="mb-3 text-center text-danger">
-          {modoRegistro ? 'Crear Cuenta' : 'Iniciar Sesión'}
+        <h2 className="mb-4 text-center text-danger">
+          {modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}
         </h2>
-
-        <div className="d-flex justify-content-center gap-2 mb-4">
-          <Button
-            type="button"
-            size="sm"
-            variant={!modoRegistro ? 'danger' : 'outline-danger'}
-            onClick={() => cambiarModo(false)}
-          >
-            Ya tengo cuenta
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={modoRegistro ? 'danger' : 'outline-danger'}
-            onClick={() => cambiarModo(true)}
-          >
-            Registrarme
-          </Button>
-        </div>
-
-        {errorGeneral && (
-          <Alert variant="danger" role="alert">
-            {errorGeneral}
-          </Alert>
-        )}
-
-        <Form.Group className="mb-3" controlId="login-correo">
-          <Form.Label>Correo Electrónico</Form.Label>
-          <Form.Control
+        {error && <Alert variant="danger" role="alert">{error}</Alert>}
+        <div className="mb-3">
+          <label htmlFor="correo" className="form-label">Correo electrónico</label>
+          <input
+            className="form-control"
             type="email"
+            id="correo"
             name="correo"
+            value={correo}
+            onChange={(e) => setCorreo(e.target.value)}
             autoComplete="email"
-            placeholder="ejemplo@tienda.cl"
-            value={formData.correo}
-            onChange={handleChange}
-            isInvalid={Boolean(errores.correo)}
             required
           />
-          <Form.Control.Feedback type="invalid">
-            {errores.correo}
-          </Form.Control.Feedback>
-        </Form.Group>
-
-        <Form.Group className="mb-3" controlId="login-contrasena">
-          <Form.Label>Contraseña</Form.Label>
-          <Form.Control
+        </div>
+        <div className="mb-3">
+          <label htmlFor="contrasena" className="form-label">Contraseña</label>
+          <input
+            className="form-control"
             type="password"
+            id="contrasena"
             name="contrasena"
+            value={contrasena}
+            onChange={(e) => setContrasena(e.target.value)}
             autoComplete={modoRegistro ? 'new-password' : 'current-password'}
-            placeholder="Ingresa tu contraseña"
-            value={formData.contrasena}
-            onChange={handleChange}
-            isInvalid={Boolean(errores.contrasena)}
+            minLength={modoRegistro ? 6 : undefined}
             required
           />
-          {modoRegistro && !errores.contrasena && (
-            <Form.Text className="text-muted">
-              Mínimo 6 caracteres.
-            </Form.Text>
-          )}
-          <Form.Control.Feedback type="invalid">
-            {errores.contrasena}
-          </Form.Control.Feedback>
-        </Form.Group>
-
+        </div>
         {modoRegistro && (
-          <Form.Group className="mb-3" controlId="login-confirmar">
-            <Form.Label>Confirmar Contraseña</Form.Label>
-            <Form.Control
+          <div className="mb-3">
+            <label htmlFor="confirmarContrasena" className="form-label">
+              Confirmar contraseña
+            </label>
+            <input
+              className="form-control"
               type="password"
+              id="confirmarContrasena"
               name="confirmarContrasena"
+              value={confirmarContrasena}
+              onChange={(e) => setConfirmarContrasena(e.target.value)}
               autoComplete="new-password"
-              placeholder="Repite tu contraseña"
-              value={formData.confirmarContrasena}
-              onChange={handleChange}
-              isInvalid={Boolean(errores.confirmarContrasena)}
+              minLength={6}
               required
             />
-            <Form.Control.Feedback type="invalid">
-              {errores.confirmarContrasena}
-            </Form.Control.Feedback>
-          </Form.Group>
+          </div>
         )}
-
-        <div className="d-flex justify-content-end mt-4">
-          <Button variant="danger" size="lg" type="submit" disabled={enviando}>
-            {enviando
-              ? 'Procesando…'
-              : modoRegistro
-                ? 'Crear cuenta'
-                : 'Confirmar'}
-          </Button>
-        </div>
-      </Form>
+        <button className="btn btn-danger btn-lg w-100" type="submit" disabled={cargando}>
+          {cargando
+            ? <><Spinner size="sm" className="me-2" />Procesando…</>
+            : modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}
+        </button>
+        <p className="text-center mt-3 mb-0">
+          {modoRegistro ? '¿Ya tienes cuenta?' : '¿No tienes cuenta?'}{' '}
+          <button
+            className="btn btn-link p-0 align-baseline"
+            type="button"
+            onClick={() => {
+              setModoRegistro((actual) => !actual);
+              setError('');
+            }}
+          >
+            {modoRegistro ? 'Inicia sesión' : 'Crear una cuenta'}
+          </button>
+        </p>
+      </form>
     </div>
   );
 }
