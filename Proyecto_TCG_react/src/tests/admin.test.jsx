@@ -123,6 +123,11 @@ describe('Panel de administración', () => {
 
     await user.click(screen.getByRole('button', { name: 'Agregar producto' }));
     expect(screen.getByText('El nombre del producto es obligatorio.')).toBeInTheDocument();
+    const categoria = screen.getByLabelText('Categoría');
+    expect(categoria).toHaveAttribute('autocomplete', 'off');
+    expect(categoria).toHaveAttribute('list', 'categorias-productos');
+    await user.type(categoria, 'C');
+    expect(screen.queryByText('La categoría es obligatoria.')).not.toBeInTheDocument();
     expect(onAgregarProducto).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText('Nombre'), 'Caja nueva');

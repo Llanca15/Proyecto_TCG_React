@@ -7,9 +7,18 @@ solo una demostración: no se solicitan datos de tarjeta ni se procesa dinero re
 En el checkout se puede simular un pago aprobado o rechazado; si se rechaza, el carrito
 se conserva para reintentar.
 
-Ejecuta `npm run test:cobertura` para correr las pruebas y generar el informe HTML en
-`coverage/`. La cobertura incluye todos los archivos JavaScript y JSX de `src` y exige
-un mínimo de 80 % en líneas, funciones, ramas y sentencias.
+## Pruebas y cobertura
+
+Las pruebas usan Vitest, jsdom y React Testing Library. Verifican renderizado normal y
+condicional, props, estado, interacciones de usuario y los cambios resultantes en el
+DOM accesible. Cubren los flujos principales del catálogo, filtros, carrito y checkout,
+formularios, autenticación, permisos de rutas y administración de productos.
+
+Ejecuta `npm run test:ejecutar` para correr la suite completa. Ejecuta
+`npm run test:cobertura` para regenerar el informe HTML y los reportes Clover/JSON en
+`coverage/`. La cobertura incluye los archivos JavaScript y JSX de `src` y exige un
+mínimo de 80 % en líneas, funciones, ramas y sentencias. Abre `coverage/index.html`
+para consultar el informe detallado.
 
 El catálogo, la administración y la creación de pedidos usan Axios para conectarse con
 el backend Spring Boot en `http://localhost:8080/api/v1`. Inicia el backend desde el

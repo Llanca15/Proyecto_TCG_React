@@ -17,30 +17,40 @@ export default function Contacto() {
   const [errores, setErrores] = useState({});
   const [enviado, setEnviado] = useState(false);
 
+  function validarCampo(campo, valor) {
+    if (campo === 'nombre' && valor.trim().length < 2) {
+      return 'Ingresa tu nombre completo (mínimo 2 caracteres).';
+    }
+    if (campo === 'correo' && !EMAIL_REGEX.test(valor.trim())) {
+      return 'Ingresa un correo electrónico válido.';
+    }
+    if (campo === 'mensaje' && valor.trim().length < 10) {
+      return 'El mensaje debe tener al menos 10 caracteres.';
+    }
+    if (campo === 'aceptaContacto' && !valor) {
+      return 'Debes aceptar ser contactado por correo para enviar la consulta.';
+    }
+    return '';
+  }
+
   function actualizarCampo(evento) {
     const { name, type, value, checked } = evento.target;
+    const valor = type === 'checkbox' ? checked : value;
     setDatos((actual) => ({
       ...actual,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: valor,
     }));
-    setErrores((actual) => ({ ...actual, [name]: '' }));
+    setErrores((actual) => ({ ...actual, [name]: validarCampo(name, valor) }));
     setEnviado(false);
   }
 
   function validarFormulario() {
-    const nuevosErrores = {};
-    if (datos.nombre.trim().length < 2) {
-      nuevosErrores.nombre = 'Ingresa tu nombre completo (mínimo 2 caracteres).';
-    }
-    if (!EMAIL_REGEX.test(datos.correo.trim())) {
-      nuevosErrores.correo = 'Ingresa un correo electrónico válido.';
-    }
-    if (datos.mensaje.trim().length < 10) {
-      nuevosErrores.mensaje = 'El mensaje debe tener al menos 10 caracteres.';
-    }
-    if (!datos.aceptaContacto) {
-      nuevosErrores.aceptaContacto = 'Debes aceptar ser contactado por correo para enviar la consulta.';
-    }
+    const campos = ['nombre', 'correo', 'mensaje', 'aceptaContacto'];
+    const nuevosErrores = Object.fromEntries(
+      campos
+        .map((campo) => [campo, validarCampo(campo, datos[campo])])
+        .filter(([, error]) => error)
+    );
     setErrores(nuevosErrores);
     return Object.keys(nuevosErrores).length === 0;
   }
@@ -108,6 +118,7 @@ export default function Contacto() {
           <Form.Label>Asunto</Form.Label>
           <Form.Select
             name="asunto"
+          autoComplete="off"
             value={datos.asunto}
             onChange={actualizarCampo}
           >
@@ -136,6 +147,7 @@ export default function Contacto() {
           <Form.Control
             as="textarea"
             name="mensaje"
+            autoComplete="off"
             rows={5}
             placeholder="Cuéntanos en qué te podemos ayudar..."
             value={datos.mensaje}
@@ -155,6 +167,7 @@ export default function Contacto() {
           <Form.Check
             type="checkbox"
             name="aceptaContacto"
+            autoComplete="off"
             checked={datos.aceptaContacto}
             onChange={actualizarCampo}
             isInvalid={Boolean(errores.aceptaContacto)}

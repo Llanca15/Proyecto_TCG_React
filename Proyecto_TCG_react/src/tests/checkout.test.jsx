@@ -119,6 +119,12 @@ describe('Checkout', () => {
     expect(screen.getByText('Ingresa tu nombre completo.')).toBeInTheDocument();
     expect(screen.getByText('Ingresa un correo electrónico válido.')).toBeInTheDocument();
     expect(screen.getByText('Ingresa una dirección de despacho válida.')).toBeInTheDocument();
+    const nombre = screen.getByLabelText('Nombre completo');
+    expect(nombre).toHaveAttribute('autocomplete', 'name');
+    await user.type(nombre, 'A');
+    expect(screen.getByText('Ingresa tu nombre completo.')).toBeInTheDocument();
+    await user.type(nombre, 'na');
+    expect(screen.queryByText('Ingresa tu nombre completo.')).not.toBeInTheDocument();
     expect(onProcesarPago).not.toHaveBeenCalled();
   });
 });

@@ -15,7 +15,7 @@ const formularioVacio = {
 };
 
 const AdminPanel = ({
-  productos,
+  productos = [],
   onAgregarProducto,
   onActualizarProducto,
   onEliminarProducto,
@@ -28,39 +28,65 @@ const AdminPanel = ({
   const [tipoMensaje, setTipoMensaje] = useState('success');
   const [mensajeOrden, setMensajeOrden] = useState('');
   const [productoArrastrado, setProductoArrastrado] = useState(null);
+  const categoriasSugeridas = [...new Set(
+    productos.map((producto) => producto.categoria).filter(Boolean)
+  )];
+
+  function validarCampo(campo, valor) {
+    if (campo === 'nombre' && !valor.trim()) {
+      return 'El nombre del producto es obligatorio.';
+    }
+    if (campo === 'descripcion' && !valor.trim()) {
+      return 'La descripción es obligatoria.';
+    }
+    if (campo === 'precio') {
+      const precio = Number(valor);
+      if (!valor || !Number.isFinite(precio) || precio < 1) {
+        return 'Ingresa un precio válido mayor o igual a 1 CLP.';
+      }
+    }
+    if (campo === 'descuento') {
+      const descuento = valor === '' ? 0 : Number(valor);
+      if (!Number.isFinite(descuento) || descuento < 0 || descuento > 100) {
+        return 'El descuento debe estar entre 0 y 100%.';
+      }
+    }
+    if (campo === 'stock') {
+      const stock = Number(valor);
+      if (valor === '' || !Number.isInteger(stock) || stock < 0) {
+        return 'El stock debe ser un número entero mayor o igual a 0.';
+      }
+    }
+    if (campo === 'categoria' && !valor.trim()) {
+      return 'La categoría es obligatoria.';
+    }
+    if (campo === 'imagen' && !valor.trim()) {
+      return 'La ruta o URL de la imagen es obligatoria.';
+    }
+    return '';
+  }
 
   function cambiarCampo(event) {
     const { name, value } = event.target;
     setFormulario((actual) => ({ ...actual, [name]: value }));
-    setErrores((actual) => ({ ...actual, [name]: '' }));
+    setErrores((actual) => ({ ...actual, [name]: validarCampo(name, value) }));
   }
 
   function validarFormulario() {
-    const nuevosErrores = {};
-    if (!formulario.nombre.trim()) {
-      nuevosErrores.nombre = 'El nombre del producto es obligatorio.';
-    }
-    if (!formulario.descripcion.trim()) {
-      nuevosErrores.descripcion = 'La descripción es obligatoria.';
-    }
-    const precio = Number(formulario.precio);
-    if (!formulario.precio || !Number.isFinite(precio) || precio < 1) {
-      nuevosErrores.precio = 'Ingresa un precio válido mayor o igual a 1 CLP.';
-    }
-    const descuento = formulario.descuento === '' ? 0 : Number(formulario.descuento);
-    if (!Number.isFinite(descuento) || descuento < 0 || descuento > 100) {
-      nuevosErrores.descuento = 'El descuento debe estar entre 0 y 100%.';
-    }
-    const stock = Number(formulario.stock);
-    if (formulario.stock === '' || !Number.isInteger(stock) || stock < 0) {
-      nuevosErrores.stock = 'El stock debe ser un número entero mayor o igual a 0.';
-    }
-    if (!formulario.categoria.trim()) {
-      nuevosErrores.categoria = 'La categoría es obligatoria.';
-    }
-    if (!formulario.imagen.trim()) {
-      nuevosErrores.imagen = 'La ruta o URL de la imagen es obligatoria.';
-    }
+    const campos = [
+      'nombre',
+      'descripcion',
+      'precio',
+      'descuento',
+      'stock',
+      'categoria',
+      'imagen',
+    ];
+    const nuevosErrores = Object.fromEntries(
+      campos
+        .map((campo) => [campo, validarCampo(campo, formulario[campo])])
+        .filter(([, error]) => error)
+    );
 
     setErrores(nuevosErrores);
     return Object.keys(nuevosErrores).length === 0;
@@ -213,6 +239,7 @@ const AdminPanel = ({
                 name="nombre"
                 value={formulario.nombre}
                 onChange={cambiarCampo}
+                autoComplete="off"
                 placeholder="Ej. Caja de sobres especial"
                 required
               />
@@ -226,6 +253,7 @@ const AdminPanel = ({
                 name="descripcion"
                 value={formulario.descripcion}
                 onChange={cambiarCampo}
+                autoComplete="off"
                 placeholder="Describe brevemente el producto"
                 rows={3}
                 required
@@ -243,6 +271,7 @@ const AdminPanel = ({
                 step="1"
                 value={formulario.precio}
                 onChange={cambiarCampo}
+                autoComplete="off"
                 placeholder="0"
                 required
               />
@@ -259,6 +288,7 @@ const AdminPanel = ({
                 max="100"
                 value={formulario.descuento}
                 onChange={cambiarCampo}
+                autoComplete="off"
                 placeholder="0"
               />
               <div className="invalid-feedback">{errores.descuento}</div>
@@ -274,6 +304,7 @@ const AdminPanel = ({
                 step="1"
                 value={formulario.stock}
                 onChange={cambiarCampo}
+                autoComplete="off"
                 placeholder="0"
                 required
               />
@@ -287,9 +318,16 @@ const AdminPanel = ({
                 name="categoria"
                 value={formulario.categoria}
                 onChange={cambiarCampo}
+                autoComplete="off"
+                list="categorias-productos"
                 placeholder="Ej. ETB, Sobres"
                 required
               />
+              <datalist id="categorias-productos">
+                {categoriasSugeridas.map((categoria) => (
+                  <option key={categoria} value={categoria} />
+                ))}
+              </datalist>
               <div className="invalid-feedback">{errores.categoria}</div>
             </div>
             <div className="admin-field admin-field-wide">
@@ -301,6 +339,7 @@ const AdminPanel = ({
                 type="text"
                 value={formulario.imagen}
                 onChange={cambiarCampo}
+                autoComplete="off"
                 placeholder="/images/producto.jpg"
                 required
               />

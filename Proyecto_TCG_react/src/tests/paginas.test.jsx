@@ -63,7 +63,14 @@ describe('páginas y componentes de navegación', () => {
     expect(screen.getByText('Ingresa un correo electrónico válido.')).toBeInTheDocument();
     expect(screen.getByText('El mensaje debe tener al menos 10 caracteres.')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Nombre Completo'), 'Ash Ketchum');
+    const nombre = screen.getByLabelText('Nombre Completo');
+    expect(nombre).toHaveAttribute('autocomplete', 'name');
+    await user.type(nombre, 'A');
+    expect(screen.getByText('Ingresa tu nombre completo (mínimo 2 caracteres).')).toBeInTheDocument();
+    await user.type(nombre, 'sh');
+    expect(screen.queryByText('Ingresa tu nombre completo (mínimo 2 caracteres).')).not.toBeInTheDocument();
+    await user.clear(nombre);
+    await user.type(nombre, 'Ash Ketchum');
     await user.type(screen.getByLabelText('Correo Electrónico'), 'ash@pokemon.cl');
     await user.type(screen.getByLabelText('Mensaje'), 'Quiero consultar por el estado de mi pedido.');
     await user.click(screen.getByLabelText('Acepto ser contactado por correo'));
@@ -224,17 +231,21 @@ describe('navegación y autenticación', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Crear una cuenta' }));
-    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('minlength', '6');
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('minlength', '8');
     expect(screen.getByLabelText('Confirmar contraseña')).toHaveAttribute(
       'minlength',
-      '6'
+      '8'
     );
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('autocomplete', 'email');
     await user.type(screen.getByLabelText('Correo electrónico'), 'nuevo@tcg.cl');
     await user.type(screen.getByLabelText('Contraseña'), 'clave123');
     await user.type(screen.getByLabelText('Confirmar contraseña'), 'distinta123');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Confirmar contraseña'));
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'clave123');
+    expect(screen.queryByText('Las contraseñas no coinciden.')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Inicia sesión' }));
     await user.clear(screen.getByLabelText('Correo electrónico'));

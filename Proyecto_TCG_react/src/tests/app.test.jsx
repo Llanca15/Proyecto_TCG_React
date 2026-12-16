@@ -63,7 +63,7 @@ describe('flujo de compra de la aplicación', () => {
     const botonAgregar = (await screen.findAllByRole('button', { name: 'Agregar al carrito' }))[0];
     await user.click(botonAgregar);
     await user.click(botonAgregar);
-    await user.click(screen.getByRole('button', { name: /Carrito/ }));
+    await user.click(screen.getByRole('button', { name: /Abrir carrito/ }));
     await user.click(screen.getByRole('button', { name: 'Continuar al pago' }));
     await user.type(screen.getByLabelText('Nombre completo'), 'Ana Pérez');
     await user.type(screen.getByLabelText('Correo electrónico'), 'ana@example.com');
@@ -113,7 +113,7 @@ describe('flujo de compra de la aplicación', () => {
     renderApp('/productos');
 
     await user.click((await screen.findAllByRole('button', { name: 'Agregar al carrito' }))[0]);
-    await user.click(screen.getByRole('button', { name: /Carrito/ }));
+    await user.click(screen.getByRole('button', { name: /Abrir carrito/ }));
     await user.click(screen.getByRole('button', { name: 'Quitar' }));
 
     expect(screen.getByText('Todavía no agregas productos.')).toBeInTheDocument();

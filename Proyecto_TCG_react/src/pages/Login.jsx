@@ -8,22 +8,85 @@ import {
   registrarCuenta,
 } from '../services/api.js';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function Login({ onAutenticado, setIsAuthenticated }) {
   const [modoRegistro, setModoRegistro] = useState(false);
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [confirmarContrasena, setConfirmarContrasena] = useState('');
   const [error, setError] = useState('');
+  const [errores, setErrores] = useState({});
   const [cargando, setCargando] = useState(false);
   const navigate = useNavigate();
+
+  function validarCampo(campo, valor, contrasenaActual = contrasena) {
+    if (campo === 'correo' && !EMAIL_REGEX.test(valor.trim())) {
+      return 'Ingresa un correo electrónico válido.';
+    }
+    if (campo === 'contrasena' && !valor) {
+      return 'Ingresa tu contraseña.';
+    }
+    if (campo === 'contrasena' && modoRegistro && valor.length < 8) {
+      return 'La contraseña debe tener al menos 8 caracteres.';
+    }
+    if (
+      campo === 'confirmarContrasena' &&
+      valor !== contrasenaActual
+    ) {
+      return 'Las contraseñas no coinciden.';
+    }
+    return '';
+  }
+
+  function actualizarCampo(campo, valor) {
+    if (campo === 'correo') setCorreo(valor);
+    if (campo === 'contrasena') setContrasena(valor);
+    if (campo === 'confirmarContrasena') setConfirmarContrasena(valor);
+
+    setErrores((actual) => {
+      const nuevosErrores = {
+        ...actual,
+        [campo]: validarCampo(campo, valor),
+      };
+      if (
+        campo === 'contrasena' &&
+        modoRegistro &&
+        (confirmarContrasena || actual.confirmarContrasena)
+      ) {
+        nuevosErrores.confirmarContrasena = validarCampo(
+          'confirmarContrasena',
+          confirmarContrasena,
+          valor
+        );
+      }
+      return nuevosErrores;
+    });
+    setError('');
+  }
+
+  function validarFormulario() {
+    const nuevosErrores = {
+      correo: validarCampo('correo', correo),
+      contrasena: validarCampo('contrasena', contrasena),
+    };
+    if (modoRegistro) {
+      nuevosErrores.confirmarContrasena = validarCampo(
+        'confirmarContrasena',
+        confirmarContrasena
+      );
+    }
+    Object.keys(nuevosErrores).forEach((campo) => {
+      if (!nuevosErrores[campo]) delete nuevosErrores[campo];
+    });
+    setErrores(nuevosErrores);
+    return Object.keys(nuevosErrores).length === 0;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (modoRegistro && contrasena !== confirmarContrasena) {
-      setError('Las contraseñas no coinciden.');
-      return;
-    }
+    if (!validarFormulario()) return;
 
     setCargando(true);
     try {
@@ -49,6 +112,7 @@ export default function Login({ onAutenticado, setIsAuthenticated }) {
   return (
     <div className="container my-5">
       <form
+        noValidate
         onSubmit={handleSubmit}
         className="bg-white p-4 rounded shadow-sm mx-auto border border-danger"
         style={{ maxWidth: '500px' }}
@@ -64,11 +128,19 @@ export default function Login({ onAutenticado, setIsAuthenticated }) {
             type="email"
             id="correo"
             name="correo"
+            placeholder="nombre@correo.cl"
             value={correo}
-            onChange={(e) => setCorreo(e.target.value)}
+            onChange={(e) => actualizarCampo('correo', e.target.value)}
             autoComplete="email"
+            aria-invalid={Boolean(errores.correo)}
+            aria-describedby={errores.correo ? 'correo-error' : undefined}
             required
           />
+          {errores.correo && (
+            <div className="invalid-feedback d-block" id="correo-error" role="alert">
+              {errores.correo}
+            </div>
+          )}
         </div>
         <div className="mb-3">
           <label htmlFor="contrasena" className="form-label">Contraseña</label>
@@ -77,12 +149,20 @@ export default function Login({ onAutenticado, setIsAuthenticated }) {
             type="password"
             id="contrasena"
             name="contrasena"
+            placeholder={modoRegistro ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
             value={contrasena}
-            onChange={(e) => setContrasena(e.target.value)}
+            onChange={(e) => actualizarCampo('contrasena', e.target.value)}
             autoComplete={modoRegistro ? 'new-password' : 'current-password'}
-            minLength={modoRegistro ? 6 : undefined}
+            minLength={modoRegistro ? 8 : undefined}
+            aria-invalid={Boolean(errores.contrasena)}
+            aria-describedby={errores.contrasena ? 'contrasena-error' : undefined}
             required
           />
+          {errores.contrasena && (
+            <div className="invalid-feedback d-block" id="contrasena-error" role="alert">
+              {errores.contrasena}
+            </div>
+          )}
         </div>
         {modoRegistro && (
           <div className="mb-3">
@@ -94,12 +174,26 @@ export default function Login({ onAutenticado, setIsAuthenticated }) {
               type="password"
               id="confirmarContrasena"
               name="confirmarContrasena"
+              placeholder="Repite tu contraseña"
               value={confirmarContrasena}
-              onChange={(e) => setConfirmarContrasena(e.target.value)}
+              onChange={(e) => actualizarCampo('confirmarContrasena', e.target.value)}
               autoComplete="new-password"
-              minLength={6}
+              minLength={8}
+              aria-invalid={Boolean(errores.confirmarContrasena)}
+              aria-describedby={
+                errores.confirmarContrasena ? 'confirmarContrasena-error' : undefined
+              }
               required
             />
+            {errores.confirmarContrasena && (
+              <div
+                className="invalid-feedback d-block"
+                id="confirmarContrasena-error"
+                role="alert"
+              >
+                {errores.confirmarContrasena}
+              </div>
+            )}
           </div>
         )}
         <button className="btn btn-danger btn-lg w-100" type="submit" disabled={cargando}>
@@ -115,6 +209,7 @@ export default function Login({ onAutenticado, setIsAuthenticated }) {
             onClick={() => {
               setModoRegistro((actual) => !actual);
               setError('');
+              setErrores({});
             }}
           >
             {modoRegistro ? 'Inicia sesión' : 'Crear una cuenta'}

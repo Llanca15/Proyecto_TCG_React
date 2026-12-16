@@ -20,6 +20,7 @@ function Buscador({
             </Form.Label>
             <Form.Control
               type="search"
+              autoComplete="off"
               placeholder="Buscar coleccion por nombre..."
               value={texto}
               onChange={(evento) =>
@@ -35,6 +36,7 @@ function Buscador({
               Filtrar por categoría
             </Form.Label>
             <Form.Select
+              autoComplete="off"
               value={categoria}
               onChange={(evento) =>
                 onCambiarCategoria(evento.target.value)

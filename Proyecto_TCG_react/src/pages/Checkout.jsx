@@ -21,24 +21,33 @@ export default function Checkout({ items, usuario, onProcesarPago }) {
     0
   );
 
+  function validarCampo(campo, valor) {
+    if (campo === 'nombre' && valor.trim().length < 2) {
+      return 'Ingresa tu nombre completo.';
+    }
+    if (campo === 'email' && !EMAIL_REGEX.test(valor.trim())) {
+      return 'Ingresa un correo electrónico válido.';
+    }
+    if (campo === 'direccion' && valor.trim().length < 5) {
+      return 'Ingresa una dirección de despacho válida.';
+    }
+    return '';
+  }
+
   function actualizarCampo(evento) {
     const { name, value } = evento.target;
     setCliente((actual) => ({ ...actual, [name]: value }));
-    setErrores((actual) => ({ ...actual, [name]: '' }));
+    setErrores((actual) => ({ ...actual, [name]: validarCampo(name, value) }));
     setError('');
   }
 
   function validarFormulario() {
-    const nuevosErrores = {};
-    if (cliente.nombre.trim().length < 2) {
-      nuevosErrores.nombre = 'Ingresa tu nombre completo.';
-    }
-    if (!EMAIL_REGEX.test(cliente.email.trim())) {
-      nuevosErrores.email = 'Ingresa un correo electrónico válido.';
-    }
-    if (cliente.direccion.trim().length < 5) {
-      nuevosErrores.direccion = 'Ingresa una dirección de despacho válida.';
-    }
+    const campos = ['nombre', 'email', 'direccion'];
+    const nuevosErrores = Object.fromEntries(
+      campos
+        .map((campo) => [campo, validarCampo(campo, cliente[campo])])
+        .filter(([, errorCampo]) => errorCampo)
+    );
     setErrores(nuevosErrores);
     return Object.keys(nuevosErrores).length === 0;
   }
@@ -165,6 +174,7 @@ export default function Checkout({ items, usuario, onProcesarPago }) {
           <Form.Label>Resultado de pago (modo demostración)</Form.Label>
           <Form.Select
             name="resultado"
+            autoComplete="off"
             value={cliente.resultado}
             onChange={actualizarCampo}
           >
